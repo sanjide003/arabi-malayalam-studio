@@ -19,21 +19,15 @@ class HandwritingPad extends StatefulWidget {
 }
 
 class _HandwritingPadState extends State<HandwritingPad> {
+  static const Color _blackInk = Color(0xFF111827);
+
   final List<Stroke> _strokes = [];
-  Color _inkColor = const Color(0xFF064E3B);
   double _brushSize = 5.0;
   List<HandwritingCandidate> _candidates = [];
   String _primaryWord = '';
   bool _isWordMatch = false;
   String _lastInserted = '';
   int? _activePointer;
-
-  static const List<Color> _palette = [
-    Color(0xFF064E3B),
-    Color(0xFF1C1917),
-    Color(0xFF1D4ED8),
-    Color(0xFFB45309),
-  ];
 
   static const List<(String, String, String)> _quickMarks = [
     (ArabiMalayalamEngine.fatha, 'ـَ', 'a'),
@@ -82,25 +76,26 @@ class _HandwritingPadState extends State<HandwritingPad> {
   @override
   Widget build(BuildContext context) {
     final statusText = _primaryWord.isNotEmpty
-        ? 'Ready: "$_primaryWord" — tap Insert Text below'
+        ? 'Ready: "$_primaryWord"'
         : _lastInserted.isNotEmpty
-            ? 'Inserted "$_lastInserted" — write next word'
-            : 'Write words right-to-left, then tap Insert Text';
+            ? 'Inserted "$_lastInserted"'
+            : 'Draw below, then tap Insert Text';
 
     return Card(
       elevation: 0,
       color: Colors.white,
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: Color(0xFFE7E5E4)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Top Row: Status + Primary Insert CTA
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Column(
@@ -118,46 +113,106 @@ class _HandwritingPadState extends State<HandwritingPad> {
                         statusText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF78716C)),
+                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF78716C)),
                       ),
                     ],
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: _palette.map((c) {
-                    final selected = _inkColor == c;
-                    return GestureDetector(
-                      onTap: () => setState(() => _inkColor = c),
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        margin: const EdgeInsets.only(left: 5),
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: selected ? Border.all(color: Colors.amber, width: 2.5) : null,
-                        ),
-                      ),
-                    );
-                  }).toList(),
+                const SizedBox(width: 6),
+                FilledButton.icon(
+                  onPressed: _primaryWord.isEmpty
+                      ? null
+                      : () => _commitText(_primaryWord, addSpace: _isWordMatch),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF064E3B),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    minimumSize: const Size(0, 38),
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 15),
+                  label: Text(
+                    _primaryWord.isEmpty ? 'Insert Text' : 'Insert "$_primaryWord"',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
+            // Top Action Controls + Pen Size
+            Row(
+              children: [
+                IconButton.outlined(
+                  tooltip: 'Undo stroke',
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 34),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.undo_rounded, size: 17),
+                  onPressed: _strokes.isEmpty
+                      ? null
+                      : () {
+                          setState(() => _strokes.removeLast());
+                          _runRecognition();
+                        },
+                ),
+                const SizedBox(width: 4),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: const Size(0, 34),
+                  ),
+                  onPressed: _clearPad,
+                  child: const Text('Clear', style: TextStyle(fontSize: 11)),
+                ),
+                const SizedBox(width: 4),
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFECFDF5),
+                    foregroundColor: const Color(0xFF064E3B),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: const Size(0, 34),
+                  ),
+                  onPressed: () => widget.onInsert(' '),
+                  child: const Text('Space', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                ),
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  tooltip: 'Backspace',
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 34),
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xFFFEE2E2),
+                    foregroundColor: const Color(0xFF991B1B),
+                  ),
+                  icon: const Icon(Icons.backspace_outlined, size: 16),
+                  onPressed: widget.onBackspace,
+                ),
+                const Spacer(),
+                const Text('Pen', style: TextStyle(fontSize: 10.5, color: Color(0xFF78716C))),
+                SizedBox(
+                  width: 68,
+                  child: Slider(
+                    value: _brushSize,
+                    min: 2.5,
+                    max: 11,
+                    activeColor: _blackInk,
+                    onChanged: (v) => setState(() => _brushSize = v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            // Live Candidates Row Above Harakat
             Container(
-              height: 44,
+              height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(
                 color: const Color(0xFFECFDF5),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: const Color(0xFFA7F3D0)),
               ),
               child: _candidates.isEmpty
                   ? const Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Write a word or letter across the pad, then tap Insert Text',
+                        'Recognized word suggestions appear here',
                         style: TextStyle(fontSize: 11, color: Color(0xFF57534E)),
                       ),
                     )
@@ -181,7 +236,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
                                   cand.arabi,
                                   textDirection: TextDirection.rtl,
                                   style: GoogleFonts.notoNaskhArabic(
-                                    fontSize: 19,
+                                    fontSize: 18,
                                     fontWeight: FontWeight.bold,
                                     color: const Color(0xFF064E3B),
                                   ),
@@ -196,10 +251,55 @@ class _HandwritingPadState extends State<HandwritingPad> {
                       },
                     ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
+            // Quick Harakat Row Directly Above Expanded Canvas
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: Row(
+                children: _quickMarks.map((m) {
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => widget.onInsert(m.$1),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                m.$2,
+                                style: GoogleFonts.notoNaskhArabic(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF78350F),
+                                  height: 1.05,
+                                ),
+                              ),
+                              Text(
+                                m.$3,
+                                style: const TextStyle(fontSize: 8.5, color: Color(0xFFB45309)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 6),
+            // Expanded Black-Ink Writing Canvas
             Expanded(
               child: Container(
-                constraints: const BoxConstraints(minHeight: 180),
+                constraints: const BoxConstraints(minHeight: 240),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFAFAF9),
                   borderRadius: BorderRadius.circular(14),
@@ -214,7 +314,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
                       _activePointer = e.pointer;
                       setState(() {
                         _lastInserted = '';
-                        _strokes.add(Stroke(_inkColor, _brushSize, [e.localPosition], isDot: true));
+                        _strokes.add(Stroke(_blackInk, _brushSize, [e.localPosition], isDot: true));
                       });
                     },
                     onPointerMove: (e) {
@@ -242,7 +342,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
                         if (_strokes.isEmpty)
                           const Center(
                             child: Text(
-                              'Write Arabi-Malayalam words right-to-left (→ ←)\nTap Insert Text when done',
+                              'Write Arabi-Malayalam words right-to-left (→ ←)',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: Color(0xFFA8A29E), fontSize: 12),
                             ),
@@ -252,108 +352,6 @@ class _HandwritingPadState extends State<HandwritingPad> {
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Directionality(
-              textDirection: TextDirection.rtl,
-              child: Row(
-                children: _quickMarks.map((m) {
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () => widget.onInsert(m.$1),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFFBEB),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                m.$2,
-                                style: GoogleFonts.notoNaskhArabic(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF78350F),
-                                  height: 1.05,
-                                ),
-                              ),
-                              Text(
-                                m.$3,
-                                style: const TextStyle(fontSize: 9, color: Color(0xFFB45309)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                SizedBox(
-                  width: 72,
-                  child: Slider(
-                    value: _brushSize,
-                    min: 2.5,
-                    max: 11,
-                    activeColor: const Color(0xFF064E3B),
-                    onChanged: (v) => setState(() => _brushSize = v),
-                  ),
-                ),
-                IconButton.outlined(
-                  tooltip: 'Undo stroke',
-                  icon: const Icon(Icons.undo, size: 17),
-                  onPressed: _strokes.isEmpty
-                      ? null
-                      : () {
-                          setState(() => _strokes.removeLast());
-                          _runRecognition();
-                        },
-                ),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: const Size(0, 34),
-                  ),
-                  onPressed: _clearPad,
-                  child: const Text('Clear', style: TextStyle(fontSize: 11)),
-                ),
-                const SizedBox(width: 4),
-                IconButton.filledTonal(
-                  tooltip: 'Backspace',
-                  style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xFFFEE2E2),
-                    foregroundColor: const Color(0xFF991B1B),
-                  ),
-                  icon: const Icon(Icons.backspace_outlined, size: 17),
-                  onPressed: widget.onBackspace,
-                ),
-                const Spacer(),
-                FilledButton.icon(
-                  onPressed: _primaryWord.isEmpty
-                      ? null
-                      : () => _commitText(_primaryWord, addSpace: _isWordMatch),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF064E3B),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    minimumSize: const Size(0, 36),
-                  ),
-                  icon: const Icon(Icons.check_rounded, size: 15),
-                  label: Text(
-                    _primaryWord.isEmpty ? 'Insert Text' : 'Insert "$_primaryWord"',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
             ),
           ],
         ),
@@ -378,14 +376,14 @@ class _HandwritingPainter extends CustomPainter {
       if (s.points.isEmpty) continue;
       if (s.isDot) {
         final dotPaint = Paint()
-          ..color = s.color
+          ..color = const Color(0xFF111827)
           ..style = PaintingStyle.fill;
         canvas.drawCircle(s.points.first, max(s.width * 0.75, 3.8), dotPaint);
         continue;
       }
 
       final paint = Paint()
-        ..color = s.color
+        ..color = const Color(0xFF111827)
         ..strokeWidth = s.width
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round

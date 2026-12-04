@@ -98,9 +98,7 @@ class UpdateService {
             buildNumber: currentBuildNumber,
             apkUrl: apkUrl,
             releasesPageUrl: (rel['html_url'] as String?) ?? releasesPageUrl,
-            releaseNotes: (rel['body'] as String?)?.trim().isNotEmpty == true
-                ? (rel['body'] as String).trim()
-                : 'Direct Android APK release is ready.',
+            releaseNotes: 'Version $tag is ready to install.',
             hasApkAsset: true,
           );
         }
@@ -113,8 +111,7 @@ class UpdateService {
         buildNumber: currentBuildNumber,
         apkUrl: '',
         releasesPageUrl: releasesPageUrl,
-        releaseNotes:
-            'No compiled APK release is published on GitHub yet. Visit GitHub Releases to check workflow builds.',
+        releaseNotes: 'No new release is available right now.',
         hasApkAsset: false,
       );
     }

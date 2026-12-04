@@ -53,6 +53,66 @@ jobs:
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' android/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application|' android/app/src/main/AndroidManifest.xml
 
+      - name: Apply Custom Manuscript Crest Launcher Icon
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip3 install --quiet pillow
+          python3 - << 'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          res = Path("android/app/src/main/res")
+          icon = Image.open("assets/icon/app_icon.png").convert("RGBA")
+          square = Image.open("assets/icon/app_icon_square.png").convert("RGBA")
+
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, size in densities.items():
+              d = res / folder
+              d.mkdir(parents=True, exist_ok=True)
+              icon.resize((size, size), Image.Resampling.LANCZOS).save(d / "ic_launcher.png")
+              icon.resize((size, size), Image.Resampling.LANCZOS).save(d / "ic_launcher_round.png")
+
+          # Replace default Android 8+ adaptive icon foreground & background so no Flutter icon ever appears
+          fg_dir = res / "drawable-xxxhdpi"
+          fg_dir.mkdir(parents=True, exist_ok=True)
+          fg_canvas = Image.new("RGBA", (432, 432), (6, 78, 59, 0))
+          inner = square.resize((308, 308), Image.Resampling.LANCZOS)
+          fg_canvas.paste(inner, ((432 - 308) // 2, (432 - 308) // 2), inner)
+          fg_canvas.save(fg_dir / "ic_launcher_foreground.png")
+
+          drawable_plain = res / "drawable"
+          drawable_plain.mkdir(parents=True, exist_ok=True)
+          fg_canvas.resize((216, 216), Image.Resampling.LANCZOS).save(drawable_plain / "ic_launcher_foreground.png")
+          for old_fg in res.glob("drawable*/ic_launcher_foreground.xml"):
+              old_fg.unlink()
+
+          values_dir = res / "values"
+          values_dir.mkdir(parents=True, exist_ok=True)
+          (values_dir / "ic_launcher_background.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <color name="ic_launcher_background">#064E3B</color>\n'
+              '</resources>\n'
+          )
+
+          anydpi = res / "mipmap-anydpi-v26"
+          anydpi.mkdir(parents=True, exist_ok=True)
+          adaptive_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <background android:drawable="@color/ic_launcher_background"/>\n'
+              '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n'
+              '</adaptive-icon>\n'
+          )
+          (anydpi / "ic_launcher.xml").write_text(adaptive_xml)
+          (anydpi / "ic_launcher_round.xml").write_text(adaptive_xml)
+          PY
+
       - name: Configure Persistent Release Signing (when Secrets are set)
         if: steps.signing_check.outputs.has_release_key == 'true'
         env:
@@ -166,7 +226,7 @@ jobs:
             "version": "$APP_VER",
             "buildNumber": $BUILD_NUM,
             "apkUrl": "https://github.com/${{ github.repository }}/releases/latest/download/arabi-malayalam-studio.apk",
-            "releaseNotes": "v$APP_VER ready. Note: if upgrading from an older build shows 'package conflicts with an existing package', uninstall the old version once before installing this release."
+            "releaseNotes": "Version $APP_VER is ready to install."
           }
           JSON
 
@@ -187,9 +247,7 @@ jobs:
         with:
           tag_name: latest
           name: "Arabi-Malayalam Studio v2.2.${{ github.run_number }}"
-          body: |
-            Single universal Android APK release (supports all phones: arm64-v8a, armeabi-v7a, x86_64).
-            If updating from an older build shows **"App not installed as package conflicts with an existing package"**, uninstall the older version once and install this APK.
+          body: "Arabi-Malayalam Studio v2.2.${{ github.run_number }} universal Android release."
           make_latest: true
           files: |
             arabi-malayalam-studio.apk

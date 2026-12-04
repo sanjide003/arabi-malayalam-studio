@@ -48,10 +48,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final TextEditingController _malayalamController = TextEditingController();
   final FocusNode _arabiFocusNode = FocusNode();
 
+  static const double _outputFontSize = 22;
+  static const bool _useFa = false;
+  static const bool _arabicDigits = true;
+
   int _tabIndex = 0;
-  double _outputFontSize = 30;
-  bool _useFa = false;
-  bool _arabicDigits = true;
   bool _showGuide = false;
   String _committedPrefix = '';
   String _mlPreview = '';
@@ -86,6 +87,25 @@ class _StudioHomePageState extends State<StudioHomePage> {
     _showUpdateDialog(info);
   }
 
+  Widget _buildAppLogo({double size = 34}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.24),
+      child: Image.asset(
+        'assets/icon/app_icon.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          width: size,
+          height: size,
+          color: const Color(0xFF064E3B),
+          alignment: Alignment.center,
+          child: const Icon(Icons.edit_note_rounded, color: Color(0xFFFCD34D), size: 20),
+        ),
+      ),
+    );
+  }
+
   void _showApkStatusDialog() {
     final info = _webApkStatus;
     showDialog(
@@ -93,62 +113,48 @@ class _StudioHomePageState extends State<StudioHomePage> {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.android_rounded, color: Color(0xFF064E3B)),
-            const SizedBox(width: 8),
+            _buildAppLogo(size: 38),
+            const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                'Android App v${info?.version ?? UpdateService.currentVersion}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'App Updates',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'Version ${info?.version ?? UpdateService.currentVersion}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF78716C)),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              info == null
-                  ? 'Checking GitHub Releases for the latest APK...'
-                  : info.hasApkAsset
-                      ? 'Direct Android APK release is available.'
-                      : info.releaseNotes,
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Release URL (tap Copy):',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF57534E)),
-            ),
-            const SizedBox(height: 4),
-            SelectableText(
-              (info != null && info.hasApkAsset)
-                  ? info.apkUrl
-                  : UpdateService.releasesPageUrl,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF064E3B)),
-            ),
-          ],
+        content: Text(
+          info == null
+              ? 'Checking GitHub Releases for the latest version...'
+              : info.hasApkAsset
+                  ? 'Version ${info.version} is ready to download.'
+                  : info.releaseNotes,
+          style: const TextStyle(fontSize: 13),
         ),
         actions: [
           TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await _checkUpdatesSilently();
-              if (mounted) _showSnack('Checked GitHub Releases');
-            },
-            child: const Text('Refresh'),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
-            onPressed: () {
-              final url = (info != null && info.hasApkAsset)
-                  ? info.apkUrl
-                  : UpdateService.releasesPageUrl;
-              _copyText(url, 'Copied GitHub APK link');
+            onPressed: () async {
               Navigator.pop(ctx);
+              await _checkUpdatesSilently();
+              if (mounted) _showSnack('Checked for updates');
             },
-            icon: const Icon(Icons.copy_rounded, size: 15),
-            label: Text((info != null && info.hasApkAsset) ? 'Copy APK Link' : 'Copy Releases Link'),
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text('Check Updates'),
           ),
         ],
       ),
@@ -167,9 +173,24 @@ class _StudioHomePageState extends State<StudioHomePage> {
         builder: (ctx, setLocal) => AlertDialog(
           title: Row(
             children: [
-              const Icon(Icons.system_update_rounded, color: Color(0xFF064E3B)),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Update Available (v${info.version})', style: const TextStyle(fontSize: 16))),
+              _buildAppLogo(size: 38),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Update Available',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      'Version ${info.version}',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF064E3B), fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
           content: Column(
@@ -177,21 +198,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(info.releaseNotes, style: const TextStyle(fontSize: 13)),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
-                ),
-                child: const Text(
-                  'Tip: Enable "Allow unknown apps" when prompted. If Android says "package conflicts with an existing package", uninstall the older version once and install this APK.',
-                  style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E), height: 1.35),
-                ),
-              ),
-              const SizedBox(height: 12),
               if (downloading) ...[
+                const SizedBox(height: 12),
                 LinearProgressIndicator(
                   value: progress > 0 ? progress : null,
                   color: const Color(0xFF064E3B),
@@ -200,12 +208,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 Text(
                   progress > 0
                       ? 'Downloading update... ${(progress * 100).round()}%'
-                      : 'Connecting to server...',
+                      : 'Preparing download...',
                   style: const TextStyle(fontSize: 12, color: Color(0xFF57534E)),
                 ),
               ],
               if (errorMsg != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(errorMsg!, style: const TextStyle(fontSize: 12, color: Colors.red)),
               ],
             ],
@@ -215,13 +223,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('Later'),
-              ),
-            if (!downloading)
-              TextButton(
-                onPressed: () {
-                  _copyText(info.apkUrl, 'Copied APK link');
-                },
-                child: const Text('Copy Link'),
               ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
@@ -509,114 +510,116 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
-  void _openSettingsDialog() {
+  void _openUpdatesDialog() {
     showDialog(
       context: context,
       builder: (ctx) {
-        bool localFa = _useFa;
-        bool localDigits = _arabicDigits;
-        double localSize = _outputFontSize;
         bool checking = false;
         return StatefulBuilder(
-          builder: (ctx, setLocal) => AlertDialog(
-            title: const Text('Settings'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Use Arabic ف for Pha (ഫ)'),
-                  subtitle: const Text('Off uses traditional پھ'),
-                  value: localFa,
-                  onChanged: (v) => setLocal(() => localFa = v),
+          builder: (ctx, setLocal) {
+            final latestVersion = kIsWeb
+                ? _webApkStatus?.version
+                : _pendingUpdate?.version;
+            final hasUpdate = kIsWeb
+                ? (_webApkStatus?.hasApkAsset ?? false)
+                : _pendingUpdate != null;
+
+            return AlertDialog(
+              title: Row(
+                children: [
+                  _buildAppLogo(size: 42),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'App Updates',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          'Version ${UpdateService.currentVersion}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF78716C),
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              content: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Arabic-Indic Digits (٠-٩)'),
-                  value: localDigits,
-                  onChanged: (v) => setLocal(() => localDigits = v),
-                ),
-                const SizedBox(height: 6),
-                Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Font Size', style: TextStyle(fontSize: 13)),
-                    Expanded(
-                      child: Slider(
-                        value: localSize,
-                        min: 22,
-                        max: 48,
-                        activeColor: const Color(0xFF064E3B),
-                        onChanged: (v) => setLocal(() => localSize = v),
+                    Text(
+                      checking
+                          ? 'Checking for updates...'
+                          : hasUpdate
+                              ? 'New version v$latestVersion available'
+                              : 'You are on the latest version',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF064E3B),
                       ),
                     ),
-                    Text('${localSize.round()}', style: const TextStyle(fontSize: 12)),
+                    const SizedBox(height: 4),
+                    Text(
+                      checking
+                          ? 'Please wait while checking GitHub Releases.'
+                          : hasUpdate
+                              ? 'Tap below to install the latest release.'
+                              : 'Current build v${UpdateService.currentVersion} is up to date.',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF57534E)),
+                    ),
                   ],
                 ),
-                const Divider(),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    'App Version v${UpdateService.currentVersion}',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    kIsWeb
-                        ? (_webApkStatus?.hasApkAsset == true
-                            ? 'APK v${_webApkStatus!.version} available on GitHub'
-                            : 'Check GitHub Releases APK status')
-                        : (_pendingUpdate != null
-                            ? 'Update v${_pendingUpdate!.version} ready to install'
-                            : 'Tap to check for new updates'),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  trailing: FilledButton.tonal(
-                    onPressed: checking
-                        ? null
-                        : () async {
-                            setLocal(() => checking = true);
-                            final info = await UpdateService.checkForUpdate(includeCurrentForWeb: kIsWeb);
-                            setLocal(() => checking = false);
-                            if (!mounted) return;
-                            if (kIsWeb) {
-                              setState(() => _webApkStatus = info);
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              _showApkStatusDialog();
-                              return;
-                            }
-                            if (info != null) {
-                              setState(() => _pendingUpdate = info);
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              _showUpdateDialog(info);
-                            } else {
-                              _showSnack('You are on the latest version');
-                            }
-                          },
-                    child: Text(checking ? '...' : (kIsWeb ? 'APK' : 'Update'), style: const TextStyle(fontSize: 12)),
-                  ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'),
+                ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
+                  onPressed: checking
+                      ? null
+                      : () async {
+                          setLocal(() => checking = true);
+                          final info = await UpdateService.checkForUpdate(includeCurrentForWeb: kIsWeb);
+                          setLocal(() => checking = false);
+                          if (!mounted) return;
+                          if (kIsWeb) {
+                            setState(() => _webApkStatus = info);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            _showApkStatusDialog();
+                            return;
+                          }
+                          if (info != null) {
+                            setState(() => _pendingUpdate = info);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            _showUpdateDialog(info);
+                          } else {
+                            _showSnack('You are on the latest version');
+                          }
+                        },
+                  icon: const Icon(Icons.system_update_rounded, size: 16),
+                  label: Text(checking ? 'Checking...' : 'Check Updates'),
                 ),
               ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
-                onPressed: () {
-                  setState(() {
-                    _useFa = localFa;
-                    _arabicDigits = localDigits;
-                    _outputFontSize = localSize;
-                  });
-                  if (_tabIndex == 0) _syncFromManglish();
-                  if (_tabIndex == 1) _syncFromMalayalam();
-                  Navigator.pop(ctx);
-                },
-                child: const Text('Save'),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -628,11 +631,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
       color: Colors.white,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: Color(0xFFE7E5E4)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -640,8 +643,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Arabi-Malayalam',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF064E3B)),
+                  'Output',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF064E3B)),
                 ),
                 Row(
                   children: [
@@ -649,11 +652,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       onPressed: () => _copyText(_arabiController.text, 'Copied to clipboard'),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF064E3B),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        minimumSize: const Size(0, 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                        minimumSize: const Size(0, 28),
                       ),
-                      icon: const Icon(Icons.copy_rounded, size: 14),
-                      label: const Text('Copy', style: TextStyle(fontSize: 12)),
+                      icon: const Icon(Icons.copy_rounded, size: 13),
+                      label: const Text('Copy', style: TextStyle(fontSize: 11.5)),
                     ),
                     const SizedBox(width: 6),
                     OutlinedButton(
@@ -668,16 +671,16 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         });
                       },
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        minimumSize: const Size(0, 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                        minimumSize: const Size(0, 28),
                       ),
-                      child: const Text('Clear', style: TextStyle(fontSize: 12)),
+                      child: const Text('Clear', style: TextStyle(fontSize: 11.5)),
                     ),
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             TextField(
               controller: _arabiController,
               focusNode: _arabiFocusNode,
@@ -686,8 +689,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   : TextInputType.multiline,
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
-              maxLines: 3,
-              minLines: 2,
+              maxLines: 2,
+              minLines: 1,
               onChanged: (val) {
                 setState(() {
                   _committedPrefix = val;
@@ -702,26 +705,28 @@ class _StudioHomePageState extends State<StudioHomePage> {
               },
               style: GoogleFonts.notoNaskhArabic(
                 fontSize: _outputFontSize,
-                height: 1.75,
+                height: 1.5,
                 color: const Color(0xFF1C1917),
               ),
               decoration: InputDecoration(
-                hintText: 'Arabi-Malayalam output appears here...',
+                hintText: 'Arabi-Malayalam output...',
                 hintTextDirection: TextDirection.ltr,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                hintStyle: const TextStyle(fontSize: 12),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                isDense: true,
                 filled: true,
                 fillColor: const Color(0xFFF0FDF4),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
                 ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -903,11 +908,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
         backgroundColor: const Color(0xFF064E3B),
         foregroundColor: Colors.white,
         elevation: 0,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        toolbarHeight: 52,
+        title: Row(
           children: [
-            Text('Arabi-Malayalam Studio', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            Text('Manglish • Malayalam • Keyboard • Draw', style: TextStyle(fontSize: 11, color: Color(0xFFA7F3D0))),
+            _buildAppLogo(size: 32),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Arabi-Malayalam Studio',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
+              ),
+            ),
           ],
         ),
         actions: [
@@ -920,7 +932,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   backgroundColor: const Color(0xFFF59E0B),
                   foregroundColor: const Color(0xFF1C1917),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 34),
+                  minimumSize: const Size(0, 32),
                 ),
                 icon: const Icon(Icons.download_rounded, size: 15),
                 label: Text(
@@ -936,9 +948,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
               onPressed: () => _showUpdateDialog(_pendingUpdate!),
             ),
           IconButton(
-            tooltip: 'Settings',
+            tooltip: 'App Updates',
             icon: const Icon(Icons.tune_rounded),
-            onPressed: _openSettingsDialog,
+            onPressed: _openUpdatesDialog,
           ),
         ],
       ),
@@ -951,7 +963,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1140),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -961,19 +973,19 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _buildOutputCard(),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               _buildSuggestionsStrip(),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 14),
                         Expanded(
                           flex: 7,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _buildInputTabs(),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               Expanded(child: _buildActivePanel()),
                             ],
                           ),
@@ -986,16 +998,16 @@ class _StudioHomePageState extends State<StudioHomePage> {
             }
 
             return Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildOutputCard(),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   _buildSuggestionsStrip(),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   _buildInputTabs(),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Expanded(child: _buildActivePanel()),
                 ],
               ),

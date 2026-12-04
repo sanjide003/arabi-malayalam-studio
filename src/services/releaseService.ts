@@ -69,8 +69,7 @@ export async function fetchApkReleaseStatus(): Promise<ApkReleaseInfo> {
           version: (rel.tag_name ?? CURRENT_APP_VERSION).replace(/^v/i, ''),
           apkUrl: apkAsset.browser_download_url,
           releasesPageUrl: rel.html_url ?? RELEASES_PAGE_URL,
-          releaseNotes:
-            rel.body?.trim() || 'Direct native Android APK ready for download.',
+          releaseNotes: `Version ${(rel.tag_name ?? CURRENT_APP_VERSION).replace(/^v/i, '')} is ready.`,
         };
       }
     }
@@ -85,7 +84,6 @@ export async function fetchApkReleaseStatus(): Promise<ApkReleaseInfo> {
     version: CURRENT_APP_VERSION,
     apkUrl: '',
     releasesPageUrl: RELEASES_PAGE_URL,
-    releaseNotes:
-      'No published APK release was found yet on GitHub. You can open the Releases page or trigger the Android APK workflow.',
+    releaseNotes: 'No published APK release was found yet.',
   };
 }

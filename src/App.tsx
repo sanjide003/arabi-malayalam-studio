@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { ArabiKeyboard } from './components/ArabiKeyboard';
 import { HandwritingPad } from './components/HandwritingPad';
-import { SettingsModal, type StudioSettings } from './components/SettingsModal';
+import { SettingsModal } from './components/SettingsModal';
 import {
   malayalamToArabi,
   smartBackspace,
@@ -31,34 +31,9 @@ import {
   type ApkReleaseInfo,
 } from './services/releaseService';
 
-const SETTINGS_STORAGE_KEY = 'arabi-malayalam-studio:settings:v1';
-
-const DEFAULT_SETTINGS: StudioSettings = {
-  useFa: false,
-  arabicDigits: true,
-  fontSize: 30,
-};
-
-function loadSettings(): StudioSettings {
-  try {
-    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<StudioSettings>;
-    return {
-      useFa: Boolean(parsed.useFa),
-      arabicDigits:
-        typeof parsed.arabicDigits === 'boolean' ? parsed.arabicDigits : true,
-      fontSize:
-        typeof parsed.fontSize === 'number' &&
-        parsed.fontSize >= 22 &&
-        parsed.fontSize <= 48
-          ? parsed.fontSize
-          : 30,
-    };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
+const USE_FA = false;
+const ARABIC_DIGITS = true;
+const OUTPUT_FONT_SIZE = 22;
 
 function joinPrefixAndDraft(prefix: string, converted: string): string {
   if (!prefix) return converted;
@@ -77,7 +52,6 @@ const TABS: ReadonlyArray<{ id: StudioTab; label: string }> = [
 ];
 
 export function App() {
-  const [settings, setSettings] = useState<StudioSettings>(loadSettings);
   const [activeTab, setActiveTab] = useState<StudioTab>('manglish');
 
   const [manglishText, setManglishText] = useState('');
@@ -232,8 +206,8 @@ export function App() {
     const ml = manglishToMalayalam(next);
     setMlPreview(ml);
     const converted = malayalamToArabi(ml, {
-      useFa: settings.useFa,
-      arabicDigits: settings.arabicDigits,
+      useFa: USE_FA,
+      arabicDigits: ARABIC_DIGITS,
     });
     const full = joinPrefixAndDraft(prefix, converted);
     setArabiText(full);
@@ -245,8 +219,8 @@ export function App() {
     const prefix = prefixOverride ?? committedPrefix;
     setMalayalamText(next);
     const converted = malayalamToArabi(next, {
-      useFa: settings.useFa,
-      arabicDigits: settings.arabicDigits,
+      useFa: USE_FA,
+      arabicDigits: ARABIC_DIGITS,
     });
     const full = joinPrefixAndDraft(prefix, converted);
     setArabiText(full);
@@ -314,17 +288,10 @@ export function App() {
         manglishText,
         malayalamText,
         activeTab,
-        useFa: settings.useFa,
-        arabicDigits: settings.arabicDigits,
+        useFa: USE_FA,
+        arabicDigits: ARABIC_DIGITS,
       }),
-    [
-      arabiText,
-      manglishText,
-      malayalamText,
-      activeTab,
-      settings.useFa,
-      settings.arabicDigits,
-    ],
+    [arabiText, manglishText, malayalamText, activeTab],
   );
 
   const handleApplySuggestion = (sug: WordSuggestion) => {
@@ -358,40 +325,6 @@ export function App() {
     applySelectionToOutput(next.length);
   };
 
-  const handleSaveSettings = (next: StudioSettings) => {
-    setSettings(next);
-    try {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
-
-    if (activeTab === 'manglish' && manglishText) {
-      const ml = manglishToMalayalam(manglishText);
-      setMlPreview(ml);
-      const converted = malayalamToArabi(ml, {
-        useFa: next.useFa,
-        arabicDigits: next.arabicDigits,
-      });
-      const full = joinPrefixAndDraft(committedPrefix, converted);
-      setArabiText(full);
-      selectionRef.current = { start: full.length, end: full.length };
-      setCaretPos(full.length);
-    } else if (activeTab === 'malayalam' && malayalamText) {
-      const converted = malayalamToArabi(malayalamText, {
-        useFa: next.useFa,
-        arabicDigits: next.arabicDigits,
-      });
-      const full = joinPrefixAndDraft(committedPrefix, converted);
-      setArabiText(full);
-      selectionRef.current = { start: full.length, end: full.length };
-      setCaretPos(full.length);
-    }
-
-    setSettingsOpen(false);
-    showToast('Settings saved');
-  };
-
   const wordCount = arabiText.trim()
     ? arabiText.trim().split(/\s+/).length
     : 0;
@@ -400,10 +333,14 @@ export function App() {
     <div className="flex min-h-dvh flex-col bg-[#F6F5F0] text-stone-900">
       {/* Compact Sticky Emerald Header */}
       <header className="sticky top-0 z-30 bg-[#064E3B] text-white shadow-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-3.5 py-2.5 sm:px-5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-3.5 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-amber-400/20 font-arabi text-xl font-bold text-amber-300">
-              ع
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-400/50 bg-[#064E3B] shadow-xs">
+              <img
+                src="/app-icon.png"
+                alt="Arabi-Malayalam Studio crest"
+                className="h-full w-full object-cover"
+              />
             </div>
             <h1 className="truncate text-base font-bold tracking-tight whitespace-nowrap sm:text-lg">
               Arabi-Malayalam Studio
@@ -434,7 +371,7 @@ export function App() {
 
             <button
               type="button"
-              aria-label="Open settings"
+              aria-label="Check app updates"
               onClick={() => setSettingsOpen(true)}
               className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20"
             >
@@ -445,28 +382,26 @@ export function App() {
       </header>
 
       {/* Main Responsive Studio Workspace */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-3 sm:px-5 sm:py-5">
-        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-start lg:gap-5">
-          {/* Left Column: Output + Universal Live Suggestions */}
-          <div className="flex flex-col gap-3 lg:sticky lg:top-[72px] lg:col-span-5">
-            <section className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-2.5 sm:px-5 sm:py-4">
+        <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12 lg:items-start lg:gap-5">
+          {/* Left Column: Compact Output + Universal Live Suggestions */}
+          <div className="flex flex-col gap-2.5 lg:sticky lg:top-[68px] lg:col-span-5">
+            <section className="rounded-2xl border border-stone-200 bg-white p-2.5 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <div>
+                <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-[#064E3B]">
-                    Arabi-Malayalam Output
+                    Output
                   </span>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-stone-500 tabular-nums">
-                    <span>{wordCount} words</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{arabiText.length} chars</span>
-                  </div>
+                  <span className="text-[11px] text-stone-500 tabular-nums">
+                    {wordCount} words · {arabiText.length} chars
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => copyText(arabiText, 'Copied to clipboard')}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-3 text-xs font-semibold text-white transition hover:bg-[#047857] active:scale-95 whitespace-nowrap"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#064E3B] px-2.5 text-xs font-semibold text-white transition hover:bg-[#047857] active:scale-95 whitespace-nowrap"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     Copy
@@ -474,7 +409,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={handleClearAll}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 active:scale-95 whitespace-nowrap"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 active:scale-95 whitespace-nowrap"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Clear
@@ -485,7 +420,7 @@ export function App() {
               <textarea
                 ref={outputRef}
                 dir="rtl"
-                rows={3}
+                rows={2}
                 inputMode={
                   activeTab === 'keyboard' || activeTab === 'draw'
                     ? 'none'
@@ -510,12 +445,12 @@ export function App() {
                 onClick={syncCaretFromOutput}
                 onKeyUp={syncCaretFromOutput}
                 placeholder="Arabi-Malayalam output appears here..."
-                style={{ fontSize: `${settings.fontSize}px` }}
-                className="font-arabi mt-2.5 w-full resize-none rounded-xl border border-emerald-200 bg-[#F0FDF4] px-3 py-2.5 text-right leading-[1.8] text-stone-900 placeholder:text-left placeholder:font-sans placeholder:text-sm placeholder:text-stone-400 focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/15 focus:outline-none"
+                style={{ fontSize: `${OUTPUT_FONT_SIZE}px` }}
+                className="font-arabi mt-1.5 w-full resize-none rounded-xl border border-emerald-200 bg-[#F0FDF4] px-2.5 py-1.5 text-right leading-[1.6] text-stone-900 placeholder:text-left placeholder:font-sans placeholder:text-xs placeholder:text-stone-400 focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/15 focus:outline-none"
               />
 
               {/* 4-Way Cursor Navigation Bar */}
-              <div className="mt-2 flex items-center justify-between gap-2 border-t border-stone-100 pt-2">
+              <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-stone-100 pt-1.5">
                 <span className="text-[11px] font-medium text-stone-500 tabular-nums">
                   Cursor {Math.min(caretPos, arabiText.length)}/{arabiText.length}
                 </span>
@@ -530,7 +465,7 @@ export function App() {
                     title="Step forward (toward end)"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => moveCaret('left')}
-                    className="flex h-10 min-w-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
+                    className="flex h-9 min-w-[40px] items-center justify-center rounded-lg border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </button>
@@ -540,7 +475,7 @@ export function App() {
                     title="Previous line"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => moveCaret('up')}
-                    className="flex h-10 min-w-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
+                    className="flex h-9 min-w-[40px] items-center justify-center rounded-lg border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
@@ -550,7 +485,7 @@ export function App() {
                     title="Next line"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => moveCaret('down')}
-                    className="flex h-10 min-w-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
+                    className="flex h-9 min-w-[40px] items-center justify-center rounded-lg border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
@@ -560,7 +495,7 @@ export function App() {
                     title="Step back (toward start)"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => moveCaret('right')}
-                    className="flex h-10 min-w-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
+                    className="flex h-9 min-w-[40px] items-center justify-center rounded-lg border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
                   >
                     <ArrowRight className="h-4 w-4" />
                   </button>
@@ -713,7 +648,7 @@ export function App() {
 
             {activeTab === 'keyboard' && (
               <ArabiKeyboard
-                arabicDigits={settings.arabicDigits}
+                arabicDigits={ARABIC_DIGITS}
                 onInsert={handleInsertSmart}
                 onBackspace={handleBackspaceSmart}
               />
@@ -731,11 +666,9 @@ export function App() {
 
       <SettingsModal
         open={settingsOpen}
-        settings={settings}
         apkInfo={apkInfo}
         onRefreshApk={refreshApkStatus}
         onClose={() => setSettingsOpen(false)}
-        onSave={handleSaveSettings}
       />
 
       {toastMessage && (
