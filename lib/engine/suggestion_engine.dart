@@ -74,7 +74,7 @@ class SuggestionEngine {
     ('nalla', 'നല്ല', 'نَل\u0651\u064E'),
     ('valiya', 'വലിയ', 'وَلِيَ'),
     ('cheriya', 'ചെറിയ', 'چٚڔِيَ'),
-    ('ellavarum', 'എല്ലാവരും', 'اٚل\u0651\u064َاوَڔُمْ'),
+    ('ellavarum', 'എല്ലാവരും', 'اٚل\u0651\u064Eاوَڔُمْ'),
     ('innu', 'ഇന്ന്', 'اِن\u0651\u064F'),
     ('naale', 'നാളെ', 'نَاضٚ'),
     ('innale', 'ഇന്നലെ', 'اِن\u0651\u064Eلٚ'),
@@ -88,7 +88,6 @@ class SuggestionEngine {
     ('vayikkam', 'വായിക്കാം', 'وَايِک\u0651\u064Eامْ'),
   ];
 
-  /// Next-word continuity map keyed by normalized previous Arabi-Malayalam word.
   static const Map<String, List<String>> _nextWordMap = {
     'اَس\u0651\u064Eلَامُ': ['alaikum', 'warahmathullahi'],
     'عَلَيْکُمْ': ['warahmathullahi', 'sukhamaano', 'ellavarum'],
@@ -107,7 +106,7 @@ class SuggestionEngine {
     'نَاضٚ': ['ravile', 'madrasa', 'pokam', 'varoo'],
     'مَدْڔَسَ': ['usthad', 'kuttikal', 'kitab', 'padikkam'],
     'پَض\u0651\u0650': ['dua', 'namaskaram', 'pokam'],
-    'اٚل\u0651\u064َاوَڔُمْ': ['sukhamaano', 'varoo', 'santhosham'],
+    'اٚل\u0651\u064Eاوَڔُمْ': ['sukhamaano', 'varoo', 'santhosham'],
   };
 
   static String _stripDiacritics(String s) {
@@ -128,7 +127,6 @@ class SuggestionEngine {
     return null;
   }
 
-  /// Returns live autocomplete OR next-word continuity suggestions for ANY input mode.
   static List<WordSuggestion> getSuggestions({
     required String arabiText,
     String manglishText = '',
@@ -146,13 +144,11 @@ class SuggestionEngine {
       out.add(s);
     }
 
-    // 1. Check if the active text ends with a space → NEXT-WORD CONTINUITY mode!
     final activeRaw = activeTab == 0
         ? manglishText
         : (activeTab == 1 ? malayalamText : arabiText);
 
     if (activeRaw.isEmpty) {
-      // Starter phrases when empty
       for (final key in ['assalamu', 'bismillah', 'arabimalayalam', 'namaskaram', 'ente', 'keralam']) {
         addSug(_byKey(key, isContinuation: true));
       }
@@ -168,7 +164,6 @@ class SuggestionEngine {
           addSug(_byKey(key, isContinuation: true));
         }
       } else {
-        // Fallback match ignoring diacritics
         final strippedLast = _stripDiacritics(lastWord);
         for (final entry in _nextWordMap.entries) {
           if (_stripDiacritics(entry.key) == strippedLast) {
@@ -179,7 +174,6 @@ class SuggestionEngine {
           }
         }
       }
-      // Fill remaining slots with common continuation words
       for (final key in ['nalla', 'ente', 'inshallah', 'alhamdulillah', 'santhosham', 'nanni']) {
         if (out.length >= 7) break;
         addSug(_byKey(key, isContinuation: true));
@@ -187,7 +181,6 @@ class SuggestionEngine {
       return out;
     }
 
-    // 2. Partial word AUTOCOMPLETE mode
     if (activeTab == 0 && manglishText.isNotEmpty) {
       final token = manglishText.split(RegExp(r'\s+')).last.toLowerCase();
       if (token.isNotEmpty) {
@@ -217,7 +210,6 @@ class SuggestionEngine {
         }
       }
     } else {
-      // Arabi-Malayalam Keyboard or Handwriting mode: match by Arabi prefix (with or without diacritics)
       final token = arabiText.split(RegExp(r'\s+')).last;
       final strippedToken = _stripDiacritics(token);
       if (strippedToken.isNotEmpty) {
@@ -234,7 +226,6 @@ class SuggestionEngine {
       }
     }
 
-    // If few matches, append continuity hints from the current word if it's already complete
     final currentArabiWord = arabiText.trim().split(RegExp(r'\s+')).last;
     final nextList = _nextWordMap[currentArabiWord];
     if (nextList != null) {

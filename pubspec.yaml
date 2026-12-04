@@ -1,7 +1,7 @@
 name: arabi_malayalam_studio
-description: Production Android app for Malayalam & Manglish to Arabi-Malayalam conversion, smart keyboard, handwriting, and live word suggestions.
+description: Production Android app for Malayalam & Manglish to Arabi-Malayalam conversion, smart keyboard, handwriting, live suggestions, and in-app auto-updates.
 publish_to: 'none'
-version: 2.0.0+2
+version: 2.1.0+1
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -10,6 +10,9 @@ dependencies:
   flutter:
     sdk: flutter
   google_fonts: ^6.2.1
+  http: ^1.2.2
+  path_provider: ^2.1.4
+  open_filex: ^4.5.0
 
 flutter:
   uses-material-design: true

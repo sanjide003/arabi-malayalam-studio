@@ -55,8 +55,6 @@ class _HandwritingPadState extends State<HandwritingPad> {
 
     final dotCount = _strokes.where((s) => s.isDot).length;
     final bodyStrokes = _strokes.where((s) => !s.isDot).toList();
-
-    // Calculate bounding box of main body strokes (or all if only dots)
     final source = bodyStrokes.isNotEmpty ? bodyStrokes : _strokes;
     final allPts = source.expand((s) => s.points).toList();
     if (allPts.isEmpty) return;
@@ -75,7 +73,6 @@ class _HandwritingPadState extends State<HandwritingPad> {
     final ratio = w / h;
     final midY = (minY + maxY) / 2.0;
 
-    // Count dots above vs below the main letter body
     int dotsAbove = 0;
     int dotsBelow = 0;
     for (final d in _strokes.where((s) => s.isDot)) {
@@ -136,7 +133,6 @@ class _HandwritingPadState extends State<HandwritingPad> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Mode & Ink Controls
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -227,7 +223,6 @@ class _HandwritingPadState extends State<HandwritingPad> {
               ),
             ],
             const SizedBox(height: 8),
-            // FIXED, NON-SCROLLING DRAWING CANVAS USING RAW POINTER LISTENER (Zero screen jitter + instant dots!)
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -282,7 +277,6 @@ class _HandwritingPadState extends State<HandwritingPad> {
               ),
             ),
             const SizedBox(height: 6),
-            // Quick Harakat strip for fast vowel refinement after drawing
             Directionality(
               textDirection: TextDirection.rtl,
               child: Row(
@@ -319,7 +313,6 @@ class _HandwritingPadState extends State<HandwritingPad> {
               ),
             ),
             const SizedBox(height: 6),
-            // Bottom Action Bar
             Row(
               children: [
                 SizedBox(
@@ -402,7 +395,6 @@ class _HandwritingPainter extends CustomPainter {
     for (final s in strokes) {
       if (s.points.isEmpty) continue;
       if (s.isDot) {
-        // Render crisp visible dot (nuqta) immediately on tap!
         final dotPaint = Paint()
           ..color = s.color
           ..style = PaintingStyle.fill;

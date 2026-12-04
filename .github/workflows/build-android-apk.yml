@@ -1,12 +1,15 @@
-name: Build Production Android APK
+name: Build & Publish Android APK
 
 on:
   push:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build-android-apk:
+  build-and-release-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -24,21 +27,49 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Prepare Latest Android Scaffold
+      - name: Prepare Latest Android Scaffold & Permissions
         run: |
           flutter create . --platforms=android --org com.arabimalayalam --project-name arabi_malayalam_studio
           rm -rf test
           sed -i 's/android:label="[^"]*"/android:label="Arabi-Malayalam Studio"/' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' android/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application|' android/app/src/main/AndroidManifest.xml
 
       - name: Install Dependencies
         run: flutter pub get
 
       - name: Build Production Release APK (arm64-v8a)
-        run: flutter build apk --release --target-platform android-arm64
+        run: |
+          APP_VER="2.1.${{ github.run_number }}"
+          flutter build apk --release --target-platform android-arm64 \
+            --build-name="$APP_VER" \
+            --build-number="${{ github.run_number }}" \
+            --dart-define=APP_VERSION="$APP_VER" \
+            --dart-define=APP_BUILD_NUMBER="${{ github.run_number }}" \
+            --dart-define=GITHUB_REPO="${{ github.repository }}"
+          cp build/app/outputs/apk/release/app-release.apk arabi-malayalam-studio.apk
+          cat << JSON > version.json
+          {
+            "version": "$APP_VER",
+            "buildNumber": ${{ github.run_number }},
+            "apkUrl": "https://github.com/${{ github.repository }}/releases/latest/download/arabi-malayalam-studio.apk",
+            "releaseNotes": "New update v$APP_VER is ready with latest improvements."
+          }
+          JSON
 
-      - name: Upload Android APK
+      - name: Publish Direct Download APK & version.json (Latest Release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "Arabi-Malayalam Studio v2.1.${{ github.run_number }}"
+          body: "Automated production Android APK release."
+          make_latest: true
+          files: |
+            arabi-malayalam-studio.apk
+            version.json
+
+      - name: Upload Artifact Backup
         uses: actions/upload-artifact@v4
         with:
           name: Arabi-Malayalam-Studio-Android-APK
-          path: build/app/outputs/apk/release/app-release.apk
+          path: arabi-malayalam-studio.apk

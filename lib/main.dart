@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'engine/arabi_malayalam_engine.dart';
 import 'engine/manglish_engine.dart';
 import 'engine/suggestion_engine.dart';
+import 'services/update_service.dart';
 import 'widgets/arabi_keyboard.dart';
 import 'widgets/handwriting_pad.dart';
 
@@ -44,18 +45,20 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final TextEditingController _manglishController = TextEditingController();
   final TextEditingController _malayalamController = TextEditingController();
 
-  int _tabIndex = 0; // 0: Manglish, 1: Malayalam, 2: Keyboard, 3: Handwriting
+  int _tabIndex = 0;
   double _outputFontSize = 30;
   bool _useFa = false;
   bool _arabicDigits = true;
   bool _showGuide = false;
   String _mlPreview = '';
   List<WordSuggestion> _suggestions = [];
+  AppUpdateInfo? _pendingUpdate;
 
   @override
   void initState() {
     super.initState();
     _refreshSuggestions();
+    _checkUpdatesSilently();
   }
 
   @override
@@ -64,6 +67,92 @@ class _StudioHomePageState extends State<StudioHomePage> {
     _manglishController.dispose();
     _malayalamController.dispose();
     super.dispose();
+  }
+
+  Future<void> _checkUpdatesSilently() async {
+    final info = await UpdateService.checkForUpdate();
+    if (!mounted || info == null) return;
+    setState(() => _pendingUpdate = info);
+    _showUpdateDialog(info);
+  }
+
+  void _showUpdateDialog(AppUpdateInfo info) {
+    double progress = 0;
+    bool downloading = false;
+    String? errorMsg;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.system_update_rounded, color: Color(0xFF064E3B)),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Update Available (v${info.version})', style: const TextStyle(fontSize: 16))),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(info.releaseNotes, style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 12),
+              if (downloading) ...[
+                LinearProgressIndicator(
+                  value: progress > 0 ? progress : null,
+                  color: const Color(0xFF064E3B),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  progress > 0
+                      ? 'Downloading update... ${(progress * 100).round()}%'
+                      : 'Connecting to server...',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF57534E)),
+                ),
+              ],
+              if (errorMsg != null) ...[
+                const SizedBox(height: 6),
+                Text(errorMsg!, style: const TextStyle(fontSize: 12, color: Colors.red)),
+              ],
+            ],
+          ),
+          actions: [
+            if (!downloading)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Later'),
+              ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
+              onPressed: downloading
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        downloading = true;
+                        errorMsg = null;
+                        progress = 0;
+                      });
+                      try {
+                        await UpdateService.downloadAndInstallApk(
+                          info.apkUrl,
+                          onProgress: (p) => setLocal(() => progress = p),
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      } catch (e) {
+                        setLocal(() {
+                          downloading = false;
+                          errorMsg = 'Update failed: $e';
+                        });
+                      }
+                    },
+              child: Text(downloading ? 'Downloading...' : 'Update & Install'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _refreshSuggestions() {
@@ -221,6 +310,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         bool localFa = _useFa;
         bool localDigits = _arabicDigits;
         double localSize = _outputFontSize;
+        bool checking = false;
         return StatefulBuilder(
           builder: (ctx, setLocal) => AlertDialog(
             title: const Text('Settings'),
@@ -240,7 +330,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   value: localDigits,
                   onChanged: (v) => setLocal(() => localDigits = v),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     const Text('Font Size', style: TextStyle(fontSize: 13)),
@@ -255,6 +345,38 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     ),
                     Text('${localSize.round()}', style: const TextStyle(fontSize: 12)),
                   ],
+                ),
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'App Version v${UpdateService.currentVersion} (Build ${UpdateService.currentBuildNumber})',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    _pendingUpdate != null
+                        ? 'Update v${_pendingUpdate!.version} ready to install'
+                        : 'Tap to check for new updates',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  trailing: FilledButton.tonal(
+                    onPressed: checking
+                        ? null
+                        : () async {
+                            setLocal(() => checking = true);
+                            final info = await UpdateService.checkForUpdate();
+                            setLocal(() => checking = false);
+                            if (!mounted) return;
+                            if (info != null) {
+                              setState(() => _pendingUpdate = info);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              _showUpdateDialog(info);
+                            } else {
+                              _showSnack('You are on the latest version');
+                            }
+                          },
+                    child: Text(checking ? '...' : 'Update', style: const TextStyle(fontSize: 12)),
+                  ),
                 ),
               ],
             ),
@@ -300,6 +422,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
           ],
         ),
         actions: [
+          if (_pendingUpdate != null)
+            IconButton(
+              tooltip: 'Install Update',
+              icon: const Icon(Icons.system_update_rounded, color: Colors.amberAccent),
+              onPressed: () => _showUpdateDialog(_pendingUpdate!),
+            ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.tune_rounded),
@@ -313,7 +441,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Compact Live Arabi-Malayalam Output Card
               Card(
                 elevation: 0,
                 color: Colors.white,
@@ -402,7 +529,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
               ),
               const SizedBox(height: 8),
 
-              // UNIVERSAL LIVE WORD CONTINUITY & AUTOCOMPLETE BAR (Active in ALL 4 Modes!)
               SizedBox(
                 height: 40,
                 child: ListView.separated(
@@ -443,7 +569,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
               ),
               const SizedBox(height: 8),
 
-              // Mode Selector
               SegmentedButton<int>(
                 showSelectedIcon: false,
                 segments: const [
@@ -462,7 +587,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
               ),
               const SizedBox(height: 8),
 
-              // Active Input Panel (Expanded — so Handwriting Canvas NEVER scrolls!)
               Expanded(
                 child: _tabIndex == 0
                     ? _buildManglishPanel()
