@@ -19,11 +19,50 @@ void main() {
       ArabiMalayalamEngine.malayalamToArabi('൧൨൩', arabicDigits: true),
       '١٢٣',
     );
+    expect(
+      ArabiMalayalamEngine.malayalamToArabi(
+        ManglishEngine.toMalayalam('assalamu alaikum'),
+      ),
+      '\u0627\u0644\u0633\u0651\u064E\u0644\u064E\u0627\u0645\u064F \u0639\u064E\u0644\u064E\u064A\u0652\u0643\u064F\u0645\u0652',
+    );
+    expect(
+      ArabiMalayalamEngine.malayalamToArabi(
+        ManglishEngine.toMalayalam('muhammad'),
+      ),
+      '\u0645\u064F\u062D\u064E\u0645\u0651\u064E\u062F',
+    );
+  });
+
+  test('Single harakat replacement prevents stacking vowel marks', () {
+    final withFatha = ArabiMalayalamEngine.smartInsert(
+      'ب',
+      1,
+      1,
+      ArabiMalayalamEngine.fatha,
+    );
+    expect(withFatha.$1, '\u0628\u064E');
+
+    final replacedWithKasra = ArabiMalayalamEngine.smartInsert(
+      withFatha.$1,
+      withFatha.$2,
+      withFatha.$2,
+      ArabiMalayalamEngine.kasra,
+    );
+    expect(replacedWithKasra.$1, '\u0628\u0650');
+
+    // Preserves Shadda while replacing harakat
+    final shaddaAndDamma = ArabiMalayalamEngine.smartInsert(
+      '\u0628\u0651\u064E',
+      3,
+      3,
+      ArabiMalayalamEngine.damma,
+    );
+    expect(shaddaAndDamma.$1, '\u0628\u0651\u064F');
   });
 
   test('Strict live suggestions match active input without unrelated padding', () {
     final afterSalam = SuggestionEngine.getSuggestions(
-      arabiText: 'اَس\u0651\u064Eلَامُ ',
+      arabiText: '\u0627\u0644\u0633\u0651\u064E\u0644\u064E\u0627\u0645\u064F ',
       manglishText: 'assalamu ',
       activeTab: 0,
     );

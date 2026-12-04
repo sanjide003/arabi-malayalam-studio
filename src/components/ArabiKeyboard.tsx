@@ -51,10 +51,10 @@ const ENGLISH_NUMBER_ROW: KeyItem[] = [
   { char: '0', label: '0', hint: '٠', tone: 'number' },
 ];
 
-// All vowels, diacritics, tanween, hamza, Arabi-Malayalam consonants, and classical Arabic letters
-// Strictly 10 keys per row — zero hidden scrolling.
+// Strictly 10 keys per row — all vowels, diacritics, tanween, hamza, Arabi-Malayalam consonants, and classical Arabic letters
+// Numbers appear only when tapping ?123.
 const FULL_LETTER_ROWS: KeyItem[][] = [
-  // Row 2: Core Vowels & Diacritics (10)
+  // Row 1: Core Vowels & Diacritics (10)
   [
     { char: FATHA, label: 'ـَ', hint: 'a', tone: 'vowel' },
     { char: KASRA, label: 'ـِ', hint: 'i', tone: 'vowel' },
@@ -67,7 +67,7 @@ const FULL_LETTER_ROWS: KeyItem[][] = [
     { char: '\u0622', label: 'آ', hint: 'Aa', tone: 'vowel' },
     { char: '\u0621', label: 'ء', hint: 'hmz', tone: 'vowel' },
   ],
-  // Row 3: Tanween, Alif/Hamza & Maddah Forms (10)
+  // Row 2: Tanween, Alif/Hamza & Maddah Forms (10)
   [
     { char: '\u064B', label: 'ـً', hint: 'an', tone: 'vowel' },
     { char: '\u064D', label: 'ـٍ', hint: 'in', tone: 'vowel' },
@@ -80,7 +80,7 @@ const FULL_LETTER_ROWS: KeyItem[][] = [
     { char: 'ئ', label: 'ئ', hint: 'i', tone: 'vowel' },
     { char: 'ى', label: 'ى', hint: 'aa', tone: 'vowel' },
   ],
-  // Row 4: Velars & Palatals (10)
+  // Row 3: Velars & Palatals (10)
   [
     { char: 'ک', label: 'ک', hint: 'ka', tone: 'letter' },
     { char: 'کھ', label: 'کھ', hint: 'kha', tone: 'letter' },
@@ -93,7 +93,7 @@ const FULL_LETTER_ROWS: KeyItem[][] = [
     { char: 'جھ', label: 'جھ', hint: 'jha', tone: 'letter' },
     { char: 'ڿ', label: 'ڿ', hint: 'nja', tone: 'letter' },
   ],
-  // Row 5: Retroflex & Dentals (10)
+  // Row 4: Retroflex & Dentals (10)
   [
     { char: 'ڊ', label: 'ڊ', hint: 'Ta', tone: 'letter' },
     { char: 'ڊھ', label: 'ڊھ', hint: 'Tha', tone: 'letter' },
@@ -106,7 +106,7 @@ const FULL_LETTER_ROWS: KeyItem[][] = [
     { char: 'دھ', label: 'دھ', hint: 'dha', tone: 'letter' },
     { char: 'ن', label: 'ن', hint: 'na', tone: 'letter' },
   ],
-  // Row 6: Labials, Liquids & Ha (10)
+  // Row 5: Labials, Liquids & Ha (10)
   [
     { char: 'پ', label: 'پ', hint: 'pa', tone: 'letter' },
     { char: 'پھ', label: 'پھ', hint: 'pha', tone: 'letter' },
@@ -119,7 +119,7 @@ const FULL_LETTER_ROWS: KeyItem[][] = [
     { char: 'و', label: 'و', hint: 'va', tone: 'letter' },
     { char: 'ه', label: 'ه', hint: 'ha', tone: 'letter' },
   ],
-  // Row 7: Sibilants, Ra & Core Arabic Letters (10)
+  // Row 6: Sibilants, Ra & Core Arabic Letters (10)
   [
     { char: 'ش', label: 'ش', hint: 'sha', tone: 'letter' },
     { char: 'ۺ', label: 'ۺ', hint: 'Sha', tone: 'letter' },
@@ -132,7 +132,7 @@ const FULL_LETTER_ROWS: KeyItem[][] = [
     { char: 'ق', label: 'ق', hint: 'qa', tone: 'letter' },
     { char: 'ث', label: 'ث', hint: 'th', tone: 'letter' },
   ],
-  // Row 8: Classical Arabic Letters (10)
+  // Row 7: Classical Arabic Letters (10)
   [
     { char: 'ح', label: 'ح', hint: 'H', tone: 'letter' },
     { char: 'خ', label: 'خ', hint: 'kh', tone: 'letter' },
@@ -147,10 +147,7 @@ const FULL_LETTER_ROWS: KeyItem[][] = [
   ],
 ];
 
-// Dedicated ?123 Numbers & Symbols layer (strictly 10 keys per row)
-const SYMBOL_ROWS: KeyItem[][] = [
-  ARABIC_NUMBER_ROW,
-  ENGLISH_NUMBER_ROW,
+const SYMBOL_PUNCT_ROWS: KeyItem[][] = [
   [
     { char: '،', label: '،', hint: 'ar,', tone: 'symbol' },
     { char: '؟', label: '؟', hint: 'ar?', tone: 'symbol' },
@@ -184,18 +181,18 @@ export function ArabiKeyboard({
 }: ArabiKeyboardProps) {
   const [layer, setLayer] = useState<KeyboardLayer>('letters');
 
-  const activeNumberRow = arabicDigits ? ARABIC_NUMBER_ROW : ENGLISH_NUMBER_ROW;
-  const rows =
-    layer === 'letters'
-      ? [activeNumberRow, ...FULL_LETTER_ROWS]
-      : SYMBOL_ROWS;
+  const symbolRows = arabicDigits
+    ? [ARABIC_NUMBER_ROW, ENGLISH_NUMBER_ROW, ...SYMBOL_PUNCT_ROWS]
+    : [ENGLISH_NUMBER_ROW, ARABIC_NUMBER_ROW, ...SYMBOL_PUNCT_ROWS];
+
+  const rows = layer === 'letters' ? FULL_LETTER_ROWS : symbolRows;
 
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-2 shadow-xs sm:p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-stone-700">
           {layer === 'letters'
-            ? `Full 10-Key Keyboard · ${arabicDigits ? '٠–٩' : '0–9'}`
+            ? 'Arabi-Malayalam Keyboard (All Letters)'
             : 'Numbers & Symbols (٠-٩ · 0-9)'}
         </span>
         <button
@@ -209,11 +206,10 @@ export function ArabiKeyboard({
         </button>
       </div>
 
-      {/* Strictly 10 Keys Per Row — Numbers + All Vowels & Letters Visible */}
+      {/* Strictly 10 Keys Per Row — Letters & Vowels Only on Main Layer */}
       <div className="flex flex-col gap-1">
         {rows.map((row, rIdx) => {
-          const isNumberRow = layer === 'letters' && rIdx === 0;
-          const isRtlRow = layer === 'letters' && !isNumberRow;
+          const isRtlRow = layer === 'letters';
 
           return (
             <div

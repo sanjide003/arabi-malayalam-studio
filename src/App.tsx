@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BookOpen,
   Copy,
   Download,
@@ -56,6 +60,15 @@ function loadSettings(): StudioSettings {
   }
 }
 
+function joinPrefixAndDraft(prefix: string, converted: string): string {
+  if (!prefix) return converted;
+  if (!converted) return prefix;
+  if (/\s$/.test(prefix) || /^\s/.test(converted)) {
+    return prefix + converted;
+  }
+  return `${prefix} ${converted}`;
+}
+
 const TABS: ReadonlyArray<{ id: StudioTab; label: string }> = [
   { id: 'manglish', label: 'Manglish' },
   { id: 'malayalam', label: 'Malayalam' },
@@ -69,8 +82,10 @@ export function App() {
 
   const [manglishText, setManglishText] = useState('');
   const [malayalamText, setMalayalamText] = useState('');
+  const [committedPrefix, setCommittedPrefix] = useState('');
   const [arabiText, setArabiText] = useState('');
   const [mlPreview, setMlPreview] = useState('');
+  const [caretPos, setCaretPos] = useState(0);
   const [showGuide, setShowGuide] = useState(false);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -139,42 +154,115 @@ export function App() {
   const syncCaretFromOutput = () => {
     const el = outputRef.current;
     if (!el) return;
-    selectionRef.current = {
-      start: el.selectionStart ?? arabiText.length,
-      end: el.selectionEnd ?? arabiText.length,
-    };
+    const start = el.selectionStart ?? arabiText.length;
+    const end = el.selectionEnd ?? arabiText.length;
+    selectionRef.current = { start, end };
+    setCaretPos(start);
   };
 
-  const applySelectionToOutput = (caret: number) => {
+  const applySelectionToOutput = (caret: number, focusOutput = false) => {
     selectionRef.current = { start: caret, end: caret };
+    setCaretPos(caret);
     requestAnimationFrame(() => {
       const el = outputRef.current;
-      if (el && document.activeElement === el) {
+      if (!el) return;
+      if (focusOutput) {
+        el.focus({ preventScroll: true });
+      }
+      if (focusOutput || document.activeElement === el) {
         el.setSelectionRange(caret, caret);
       }
     });
   };
 
-  const handleManglishChange = (next: string) => {
+  const moveCaret = (direction: 'left' | 'right' | 'up' | 'down') => {
+    const len = arabiText.length;
+    const curStart = Math.min(Math.max(selectionRef.current.start, 0), len);
+    const curEnd = Math.min(Math.max(selectionRef.current.end, 0), len);
+    let nextPos = curStart;
+
+    if (direction === 'right') {
+      nextPos = curStart !== curEnd ? curStart : Math.max(0, curStart - 1);
+    } else if (direction === 'left') {
+      nextPos = curStart !== curEnd ? curEnd : Math.min(len, curEnd + 1);
+    } else {
+      const lines = arabiText.split('\n');
+      let lineStart = 0;
+      let lineIdx = 0;
+      let col = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const lineEnd = lineStart + lines[i].length;
+        if (curStart <= lineEnd || i === lines.length - 1) {
+          lineIdx = i;
+          col = curStart - lineStart;
+          break;
+        }
+        lineStart = lineEnd + 1;
+      }
+
+      if (direction === 'up') {
+        if (lineIdx > 0) {
+          let prevStart = 0;
+          for (let i = 0; i < lineIdx - 1; i++) {
+            prevStart += lines[i].length + 1;
+          }
+          nextPos = prevStart + Math.min(col, lines[lineIdx - 1].length);
+        } else {
+          nextPos = 0;
+        }
+      } else {
+        if (lineIdx < lines.length - 1) {
+          let nextStart = 0;
+          for (let i = 0; i <= lineIdx; i++) {
+            nextStart += lines[i].length + 1;
+          }
+          nextPos = nextStart + Math.min(col, lines[lineIdx + 1].length);
+        } else {
+          nextPos = len;
+        }
+      }
+    }
+
+    applySelectionToOutput(nextPos, true);
+  };
+
+  const handleManglishChange = (next: string, prefixOverride?: string) => {
+    const prefix = prefixOverride ?? committedPrefix;
     setManglishText(next);
     const ml = manglishToMalayalam(next);
     setMlPreview(ml);
-    const arabi = malayalamToArabi(ml, {
+    const converted = malayalamToArabi(ml, {
       useFa: settings.useFa,
       arabicDigits: settings.arabicDigits,
     });
-    setArabiText(arabi);
-    selectionRef.current = { start: arabi.length, end: arabi.length };
+    const full = joinPrefixAndDraft(prefix, converted);
+    setArabiText(full);
+    selectionRef.current = { start: full.length, end: full.length };
+    setCaretPos(full.length);
   };
 
-  const handleMalayalamChange = (next: string) => {
+  const handleMalayalamChange = (next: string, prefixOverride?: string) => {
+    const prefix = prefixOverride ?? committedPrefix;
     setMalayalamText(next);
-    const arabi = malayalamToArabi(next, {
+    const converted = malayalamToArabi(next, {
       useFa: settings.useFa,
       arabicDigits: settings.arabicDigits,
     });
-    setArabiText(arabi);
-    selectionRef.current = { start: arabi.length, end: arabi.length };
+    const full = joinPrefixAndDraft(prefix, converted);
+    setArabiText(full);
+    selectionRef.current = { start: full.length, end: full.length };
+    setCaretPos(full.length);
+  };
+
+  const handleTabChange = (nextTab: StudioTab) => {
+    if (nextTab === activeTab) return;
+    setCommittedPrefix(arabiText);
+    setManglishText('');
+    setMalayalamText('');
+    setMlPreview('');
+    setActiveTab(nextTab);
+    selectionRef.current = { start: arabiText.length, end: arabiText.length };
+    setCaretPos(arabiText.length);
   };
 
   const handleInsertSmart = (char: string) => {
@@ -183,6 +271,13 @@ export function App() {
     const safeEnd = Math.min(end, arabiText.length);
     const res = smartInsert(arabiText, safeStart, safeEnd, char);
     setArabiText(res.text);
+    setCommittedPrefix(res.text);
+    if (activeTab === 'manglish') {
+      setManglishText('');
+      setMlPreview('');
+    } else if (activeTab === 'malayalam') {
+      setMalayalamText('');
+    }
     applySelectionToOutput(res.caret);
   };
 
@@ -192,15 +287,24 @@ export function App() {
     const safeEnd = Math.min(end, arabiText.length);
     const res = smartBackspace(arabiText, safeStart, safeEnd);
     setArabiText(res.text);
+    setCommittedPrefix(res.text);
+    if (activeTab === 'manglish') {
+      setManglishText('');
+      setMlPreview('');
+    } else if (activeTab === 'malayalam') {
+      setMalayalamText('');
+    }
     applySelectionToOutput(res.caret);
   };
 
   const handleClearAll = () => {
     setArabiText('');
+    setCommittedPrefix('');
     setManglishText('');
     setMalayalamText('');
     setMlPreview('');
     selectionRef.current = { start: 0, end: 0 };
+    setCaretPos(0);
   };
 
   const suggestions = useMemo(
@@ -250,6 +354,7 @@ export function App() {
         ? (cur.trimEnd() ? `${cur.trimEnd()} ` : '') + `${sug.arabi} `
         : cur.replace(/\S+$/, `${sug.arabi} `);
     setArabiText(next);
+    setCommittedPrefix(next);
     applySelectionToOutput(next.length);
   };
 
@@ -264,19 +369,23 @@ export function App() {
     if (activeTab === 'manglish' && manglishText) {
       const ml = manglishToMalayalam(manglishText);
       setMlPreview(ml);
-      setArabiText(
-        malayalamToArabi(ml, {
-          useFa: next.useFa,
-          arabicDigits: next.arabicDigits,
-        }),
-      );
+      const converted = malayalamToArabi(ml, {
+        useFa: next.useFa,
+        arabicDigits: next.arabicDigits,
+      });
+      const full = joinPrefixAndDraft(committedPrefix, converted);
+      setArabiText(full);
+      selectionRef.current = { start: full.length, end: full.length };
+      setCaretPos(full.length);
     } else if (activeTab === 'malayalam' && malayalamText) {
-      setArabiText(
-        malayalamToArabi(malayalamText, {
-          useFa: next.useFa,
-          arabicDigits: next.arabicDigits,
-        }),
-      );
+      const converted = malayalamToArabi(malayalamText, {
+        useFa: next.useFa,
+        arabicDigits: next.arabicDigits,
+      });
+      const full = joinPrefixAndDraft(committedPrefix, converted);
+      setArabiText(full);
+      selectionRef.current = { start: full.length, end: full.length };
+      setCaretPos(full.length);
     }
 
     setSettingsOpen(false);
@@ -377,10 +486,25 @@ export function App() {
                 ref={outputRef}
                 dir="rtl"
                 rows={3}
+                inputMode={
+                  activeTab === 'keyboard' || activeTab === 'draw'
+                    ? 'none'
+                    : 'text'
+                }
                 value={arabiText}
                 onChange={(e) => {
-                  setArabiText(e.target.value);
-                  syncCaretFromOutput();
+                  const nextVal = e.target.value;
+                  setArabiText(nextVal);
+                  setCommittedPrefix(nextVal);
+                  if (activeTab === 'manglish') {
+                    setManglishText('');
+                    setMlPreview('');
+                  } else if (activeTab === 'malayalam') {
+                    setMalayalamText('');
+                  }
+                  const nextCaret = e.target.selectionStart ?? nextVal.length;
+                  selectionRef.current = { start: nextCaret, end: nextCaret };
+                  setCaretPos(nextCaret);
                 }}
                 onSelect={syncCaretFromOutput}
                 onClick={syncCaretFromOutput}
@@ -389,6 +513,59 @@ export function App() {
                 style={{ fontSize: `${settings.fontSize}px` }}
                 className="font-arabi mt-2.5 w-full resize-none rounded-xl border border-emerald-200 bg-[#F0FDF4] px-3 py-2.5 text-right leading-[1.8] text-stone-900 placeholder:text-left placeholder:font-sans placeholder:text-sm placeholder:text-stone-400 focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/15 focus:outline-none"
               />
+
+              {/* 4-Way Cursor Navigation Bar */}
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-stone-100 pt-2">
+                <span className="text-[11px] font-medium text-stone-500 tabular-nums">
+                  Cursor {Math.min(caretPos, arabiText.length)}/{arabiText.length}
+                </span>
+                <div
+                  role="group"
+                  aria-label="Move cursor across letters and harakat"
+                  className="flex items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    aria-label="Move cursor left toward end"
+                    title="Step forward (toward end)"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => moveCaret('left')}
+                    className="flex h-10 min-w-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move cursor up a line"
+                    title="Previous line"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => moveCaret('up')}
+                    className="flex h-10 min-w-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move cursor down a line"
+                    title="Next line"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => moveCaret('down')}
+                    className="flex h-10 min-w-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move cursor right toward start"
+                    title="Step back (toward start)"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => moveCaret('right')}
+                    className="flex h-10 min-w-[42px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-700 transition hover:bg-emerald-50 hover:text-[#064E3B] active:scale-95"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             </section>
 
             {/* Universal Live Suggestions Bar */}
@@ -440,7 +617,7 @@ export function App() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => handleTabChange(tab.id)}
                   className={`min-h-[42px] rounded-xl px-2 text-xs font-semibold transition whitespace-nowrap sm:text-sm ${
                     activeTab === tab.id
                       ? 'bg-[#064E3B] text-white shadow-xs'

@@ -1,3 +1,4 @@
+import 'dart:ui' show FontFeature;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,12 +46,14 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final TextEditingController _arabiController = TextEditingController();
   final TextEditingController _manglishController = TextEditingController();
   final TextEditingController _malayalamController = TextEditingController();
+  final FocusNode _arabiFocusNode = FocusNode();
 
   int _tabIndex = 0;
   double _outputFontSize = 30;
   bool _useFa = false;
   bool _arabicDigits = true;
   bool _showGuide = false;
+  String _committedPrefix = '';
   String _mlPreview = '';
   List<WordSuggestion> _suggestions = [];
   AppUpdateInfo? _pendingUpdate;
@@ -65,6 +68,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   @override
   void dispose() {
+    _arabiFocusNode.dispose();
     _arabiController.dispose();
     _manglishController.dispose();
     _malayalamController.dispose();
@@ -261,28 +265,120 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
+  String _joinPrefixAndDraft(String prefix, String converted) {
+    if (prefix.isEmpty) return converted;
+    if (converted.isEmpty) return prefix;
+    final endsSpace = RegExp(r'\s$').hasMatch(prefix);
+    final startsSpace = RegExp(r'^\s').hasMatch(converted);
+    if (endsSpace || startsSpace) return prefix + converted;
+    return '$prefix $converted';
+  }
+
+  void _switchTab(int nextTab) {
+    if (nextTab == _tabIndex) return;
+    setState(() {
+      _committedPrefix = _arabiController.text;
+      _manglishController.clear();
+      _malayalamController.clear();
+      _mlPreview = '';
+      _tabIndex = nextTab;
+      _refreshSuggestions();
+    });
+  }
+
+  void _moveCaret(String direction) {
+    final text = _arabiController.text;
+    final len = text.length;
+    final sel = _arabiController.selection;
+    final curStart = sel.start < 0 ? len : sel.start.clamp(0, len);
+    final curEnd = sel.end < 0 ? len : sel.end.clamp(0, len);
+    int nextPos = curStart;
+
+    if (direction == 'right') {
+      nextPos =
+          curStart != curEnd ? curStart : (curStart - 1).clamp(0, len);
+    } else if (direction == 'left') {
+      nextPos =
+          curStart != curEnd ? curEnd : (curEnd + 1).clamp(0, len);
+    } else {
+      final lines = text.split('\n');
+      int lineStart = 0;
+      int lineIdx = 0;
+      int col = 0;
+      for (int i = 0; i < lines.length; i++) {
+        final lineEnd = lineStart + lines[i].length;
+        if (curStart <= lineEnd || i == lines.length - 1) {
+          lineIdx = i;
+          col = curStart - lineStart;
+          break;
+        }
+        lineStart = lineEnd + 1;
+      }
+
+      if (direction == 'up') {
+        if (lineIdx > 0) {
+          int prevStart = 0;
+          for (int i = 0; i < lineIdx - 1; i++) {
+            prevStart += lines[i].length + 1;
+          }
+          final prevLen = lines[lineIdx - 1].length;
+          nextPos = prevStart + (col < prevLen ? col : prevLen);
+        } else {
+          nextPos = 0;
+        }
+      } else {
+        if (lineIdx < lines.length - 1) {
+          int nextStart = 0;
+          for (int i = 0; i <= lineIdx; i++) {
+            nextStart += lines[i].length + 1;
+          }
+          final nextLen = lines[lineIdx + 1].length;
+          nextPos = nextStart + (col < nextLen ? col : nextLen);
+        } else {
+          nextPos = len;
+        }
+      }
+    }
+
+    setState(() {
+      _arabiController.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: nextPos),
+      );
+    });
+    _arabiFocusNode.requestFocus();
+  }
+
   void _syncFromManglish() {
     final ml = ManglishEngine.toMalayalam(_manglishController.text);
-    final arabi = ArabiMalayalamEngine.malayalamToArabi(
+    final converted = ArabiMalayalamEngine.malayalamToArabi(
       ml,
       useFa: _useFa,
       arabicDigits: _arabicDigits,
     );
+    final full = _joinPrefixAndDraft(_committedPrefix, converted);
     setState(() {
       _mlPreview = ml;
-      _arabiController.text = arabi;
+      _arabiController.value = TextEditingValue(
+        text: full,
+        selection: TextSelection.collapsed(offset: full.length),
+      );
       _refreshSuggestions();
     });
   }
 
   void _syncFromMalayalam() {
-    final arabi = ArabiMalayalamEngine.malayalamToArabi(
+    final converted = ArabiMalayalamEngine.malayalamToArabi(
       _malayalamController.text,
       useFa: _useFa,
       arabicDigits: _arabicDigits,
     );
+    final full = _joinPrefixAndDraft(_committedPrefix, converted);
     setState(() {
-      _arabiController.text = arabi;
+      _arabiController.value = TextEditingValue(
+        text: full,
+        selection: TextSelection.collapsed(offset: full.length),
+      );
       _refreshSuggestions();
     });
   }
@@ -326,6 +422,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         next = idx == -1 ? '${sug.arabi} ' : '${cur.substring(0, idx + 1)}${sug.arabi} ';
       }
       setState(() {
+        _committedPrefix = next;
         _arabiController.value = TextEditingValue(
           text: next,
           selection: TextSelection.collapsed(offset: next.length),
@@ -344,6 +441,13 @@ class _StudioHomePageState extends State<StudioHomePage> {
       text,
     );
     setState(() {
+      _committedPrefix = updated;
+      if (_tabIndex == 0) {
+        _manglishController.clear();
+        _mlPreview = '';
+      } else if (_tabIndex == 1) {
+        _malayalamController.clear();
+      }
       _arabiController.value = TextEditingValue(
         text: updated,
         selection: TextSelection.collapsed(offset: pos),
@@ -370,6 +474,13 @@ class _StudioHomePageState extends State<StudioHomePage> {
       return;
     }
     setState(() {
+      _committedPrefix = updated;
+      if (_tabIndex == 0) {
+        _manglishController.clear();
+        _mlPreview = '';
+      } else if (_tabIndex == 1) {
+        _malayalamController.clear();
+      }
       _arabiController.value = TextEditingValue(
         text: updated,
         selection: TextSelection.collapsed(offset: pos),
@@ -548,6 +659,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     OutlinedButton(
                       onPressed: () {
                         setState(() {
+                          _committedPrefix = '';
                           _arabiController.clear();
                           _manglishController.clear();
                           _malayalamController.clear();
@@ -568,11 +680,26 @@ class _StudioHomePageState extends State<StudioHomePage> {
             const SizedBox(height: 6),
             TextField(
               controller: _arabiController,
+              focusNode: _arabiFocusNode,
+              keyboardType: (_tabIndex == 2 || _tabIndex == 3)
+                  ? TextInputType.none
+                  : TextInputType.multiline,
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
               maxLines: 3,
               minLines: 2,
-              onChanged: (_) => setState(_refreshSuggestions),
+              onChanged: (val) {
+                setState(() {
+                  _committedPrefix = val;
+                  if (_tabIndex == 0) {
+                    _manglishController.clear();
+                    _mlPreview = '';
+                  } else if (_tabIndex == 1) {
+                    _malayalamController.clear();
+                  }
+                  _refreshSuggestions();
+                });
+              },
               style: GoogleFonts.notoNaskhArabic(
                 fontSize: _outputFontSize,
                 height: 1.75,
@@ -594,7 +721,86 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 ),
               ),
             ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _arabiController,
+                  builder: (_, value, __) {
+                    final len = value.text.length;
+                    final pos = value.selection.start < 0
+                        ? len
+                        : value.selection.start.clamp(0, len);
+                    return Text(
+                      'Cursor $pos/$len',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF78716C),
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    );
+                  },
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildArrowBtn(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Step forward (toward end)',
+                      onTap: () => _moveCaret('left'),
+                    ),
+                    const SizedBox(width: 4),
+                    _buildArrowBtn(
+                      icon: Icons.arrow_upward_rounded,
+                      tooltip: 'Previous line',
+                      onTap: () => _moveCaret('up'),
+                    ),
+                    const SizedBox(width: 4),
+                    _buildArrowBtn(
+                      icon: Icons.arrow_downward_rounded,
+                      tooltip: 'Next line',
+                      onTap: () => _moveCaret('down'),
+                    ),
+                    const SizedBox(width: 4),
+                    _buildArrowBtn(
+                      icon: Icons.arrow_forward_rounded,
+                      tooltip: 'Step back (toward start)',
+                      onTap: () => _moveCaret('right'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildArrowBtn({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: const Color(0xFFFAFAF9),
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            width: 40,
+            height: 36,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE7E5E4)),
+            ),
+            child: Icon(icon, size: 17, color: const Color(0xFF44403C)),
+          ),
         ),
       ),
     );
@@ -671,12 +877,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ButtonSegment(value: 3, label: Text('Draw', style: TextStyle(fontSize: 12))),
       ],
       selected: {_tabIndex},
-      onSelectionChanged: (v) {
-        setState(() {
-          _tabIndex = v.first;
-          _refreshSuggestions();
-        });
-      },
+      onSelectionChanged: (v) => _switchTab(v.first),
     );
   }
 

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -25,12 +24,9 @@ class _HandwritingPadState extends State<HandwritingPad> {
   double _brushSize = 5.0;
   List<HandwritingCandidate> _candidates = [];
   String _primaryWord = '';
-  bool _autoCommitPending = false;
-  String _lastAutoTyped = '';
+  bool _isWordMatch = false;
+  String _lastInserted = '';
   int? _activePointer;
-  Timer? _autoCommitTimer;
-
-  static const Duration _autoCommitDelay = Duration(milliseconds: 1400);
 
   static const List<Color> _palette = [
     Color(0xFF064E3B),
@@ -49,47 +45,28 @@ class _HandwritingPadState extends State<HandwritingPad> {
     (ArabiMalayalamEngine.shadda, 'ـّ', 'dbl'),
   ];
 
-  @override
-  void dispose() {
-    _autoCommitTimer?.cancel();
-    super.dispose();
-  }
-
-  void _cancelAutoCommit() {
-    _autoCommitTimer?.cancel();
-    _autoCommitTimer = null;
-    if (_autoCommitPending) {
-      setState(() => _autoCommitPending = false);
-    }
-  }
-
   void _clearPad() {
-    _autoCommitTimer?.cancel();
-    _autoCommitTimer = null;
     setState(() {
       _strokes.clear();
       _candidates = [];
       _primaryWord = '';
-      _autoCommitPending = false;
+      _isWordMatch = false;
     });
   }
 
   void _commitText(String text, {bool addSpace = false}) {
     if (text.isEmpty) return;
     widget.onInsert(addSpace ? '$text ' : text);
-    setState(() => _lastAutoTyped = text);
+    setState(() => _lastInserted = text);
     _clearPad();
   }
 
-  void _runRecognition({required bool scheduleAutoCommit}) {
-    _autoCommitTimer?.cancel();
-    _autoCommitTimer = null;
-
+  void _runRecognition() {
     if (_strokes.isEmpty) {
       setState(() {
         _candidates = [];
         _primaryWord = '';
-        _autoCommitPending = false;
+        _isWordMatch = false;
       });
       return;
     }
@@ -98,26 +75,17 @@ class _HandwritingPadState extends State<HandwritingPad> {
     setState(() {
       _candidates = result.candidates;
       _primaryWord = result.primaryWord;
-      _autoCommitPending = scheduleAutoCommit && result.primaryWord.isNotEmpty;
+      _isWordMatch = result.glyphCount >= 2;
     });
-
-    if (scheduleAutoCommit && result.primaryWord.isNotEmpty) {
-      final word = result.primaryWord;
-      final isMultiGlyph = result.glyphCount >= 2;
-      _autoCommitTimer = Timer(_autoCommitDelay, () {
-        if (!mounted) return;
-        _commitText(word, addSpace: isMultiGlyph);
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final statusText = _autoCommitPending && _primaryWord.isNotEmpty
-        ? 'Auto-typing "$_primaryWord"...'
-        : _lastAutoTyped.isNotEmpty
-            ? 'Typed "$_lastAutoTyped" — write next word'
-            : 'Write words right-to-left · Auto-types on pause';
+    final statusText = _primaryWord.isNotEmpty
+        ? 'Ready: "$_primaryWord" — tap Insert Text below'
+        : _lastInserted.isNotEmpty
+            ? 'Inserted "$_lastInserted" — write next word'
+            : 'Write words right-to-left, then tap Insert Text';
 
     return Card(
       elevation: 0,
@@ -155,22 +123,6 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     ],
                   ),
                 ),
-                if (_primaryWord.isNotEmpty) ...[
-                  FilledButton.icon(
-                    onPressed: () => _commitText(
-                      _primaryWord,
-                      addSpace: _candidates.isNotEmpty && _candidates.first.isWord,
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF064E3B),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      minimumSize: const Size(0, 32),
-                    ),
-                    icon: const Icon(Icons.check_rounded, size: 14),
-                    label: const Text('Insert', style: TextStyle(fontSize: 11)),
-                  ),
-                  const SizedBox(width: 6),
-                ],
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: _palette.map((c) {
@@ -205,7 +157,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
                   ? const Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Write a full word or letter — tap a match or pause to auto-type',
+                        'Write a word or letter across the pad, then tap Insert Text',
                         style: TextStyle(fontSize: 11, color: Color(0xFF57534E)),
                       ),
                     )
@@ -259,10 +211,9 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     behavior: HitTestBehavior.opaque,
                     onPointerDown: (e) {
                       if (_activePointer != null) return;
-                      _cancelAutoCommit();
                       _activePointer = e.pointer;
                       setState(() {
-                        _lastAutoTyped = '';
+                        _lastInserted = '';
                         _strokes.add(Stroke(_inkColor, _brushSize, [e.localPosition], isDot: true));
                       });
                     },
@@ -279,7 +230,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     onPointerUp: (e) {
                       if (_activePointer != e.pointer) return;
                       _activePointer = null;
-                      _runRecognition(scheduleAutoCommit: true);
+                      _runRecognition();
                     },
                     onPointerCancel: (e) {
                       if (_activePointer == e.pointer) _activePointer = null;
@@ -291,7 +242,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
                         if (_strokes.isEmpty)
                           const Center(
                             child: Text(
-                              'Write Arabi-Malayalam words right-to-left (→ ←) · Pause to auto-type',
+                              'Write Arabi-Malayalam words right-to-left (→ ←)\nTap Insert Text when done',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: Color(0xFFA8A29E), fontSize: 12),
                             ),
@@ -349,7 +300,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
             Row(
               children: [
                 SizedBox(
-                  width: 90,
+                  width: 72,
                   child: Slider(
                     value: _brushSize,
                     min: 2.5,
@@ -358,40 +309,23 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     onChanged: (v) => setState(() => _brushSize = v),
                   ),
                 ),
-                const Spacer(),
                 IconButton.outlined(
                   tooltip: 'Undo stroke',
-                  icon: const Icon(Icons.undo, size: 18),
+                  icon: const Icon(Icons.undo, size: 17),
                   onPressed: _strokes.isEmpty
                       ? null
                       : () {
                           setState(() => _strokes.removeLast());
-                          _runRecognition(scheduleAutoCommit: _strokes.isNotEmpty);
+                          _runRecognition();
                         },
                 ),
-                const SizedBox(width: 4),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     minimumSize: const Size(0, 34),
                   ),
                   onPressed: _clearPad,
-                  child: const Text('Clear', style: TextStyle(fontSize: 12)),
-                ),
-                const SizedBox(width: 4),
-                FilledButton.tonal(
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    minimumSize: const Size(0, 34),
-                  ),
-                  onPressed: () {
-                    if (_primaryWord.isNotEmpty) {
-                      _commitText(_primaryWord, addSpace: true);
-                    } else {
-                      widget.onInsert(' ');
-                    }
-                  },
-                  child: const Text('Space', style: TextStyle(fontSize: 12)),
+                  child: const Text('Clear', style: TextStyle(fontSize: 11)),
                 ),
                 const SizedBox(width: 4),
                 IconButton.filledTonal(
@@ -402,6 +336,22 @@ class _HandwritingPadState extends State<HandwritingPad> {
                   ),
                   icon: const Icon(Icons.backspace_outlined, size: 17),
                   onPressed: widget.onBackspace,
+                ),
+                const Spacer(),
+                FilledButton.icon(
+                  onPressed: _primaryWord.isEmpty
+                      ? null
+                      : () => _commitText(_primaryWord, addSpace: _isWordMatch),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF064E3B),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    minimumSize: const Size(0, 36),
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 15),
+                  label: Text(
+                    _primaryWord.isEmpty ? 'Insert Text' : 'Insert "$_primaryWord"',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),

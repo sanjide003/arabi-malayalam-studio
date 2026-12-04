@@ -64,9 +64,8 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
     _KeyItem('0', '0', '٠', tone: _KeyTone.number),
   ];
 
-  // Strictly 10 keys per row — all vowels, diacritics, Arabi-Malayalam consonants, and classical Arabic letters
+  // Strictly 10 keys per row — numbers appear only in ?123 layer
   static const List<List<_KeyItem>> _fullLetterRows = [
-    // Row 2: Core Vowels & Diacritics (10)
     [
       _KeyItem(ArabiMalayalamEngine.fatha, 'ـَ', 'a', tone: _KeyTone.vowel),
       _KeyItem(ArabiMalayalamEngine.kasra, 'ـِ', 'i', tone: _KeyTone.vowel),
@@ -79,7 +78,6 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
       _KeyItem('\u0622', 'آ', 'Aa', tone: _KeyTone.vowel),
       _KeyItem('\u0621', 'ء', 'hmz', tone: _KeyTone.vowel),
     ],
-    // Row 3: Tanween, Alif/Hamza & Maddah Forms (10)
     [
       _KeyItem('\u064B', 'ـً', 'an', tone: _KeyTone.vowel),
       _KeyItem('\u064D', 'ـٍ', 'in', tone: _KeyTone.vowel),
@@ -92,7 +90,6 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
       _KeyItem('ئ', 'ئ', 'i', tone: _KeyTone.vowel),
       _KeyItem('ى', 'ى', 'aa', tone: _KeyTone.vowel),
     ],
-    // Row 4: Velars & Palatals (10)
     [
       _KeyItem('ک', 'ک', 'ka'),
       _KeyItem('کھ', 'کھ', 'kha'),
@@ -105,7 +102,6 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
       _KeyItem('جھ', 'جھ', 'jha'),
       _KeyItem('ڿ', 'ڿ', 'nja'),
     ],
-    // Row 5: Retroflex & Dentals (10)
     [
       _KeyItem('ڊ', 'ڊ', 'Ta'),
       _KeyItem('ڊھ', 'ڊھ', 'Tha'),
@@ -118,7 +114,6 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
       _KeyItem('دھ', 'دھ', 'dha'),
       _KeyItem('ن', 'ن', 'na'),
     ],
-    // Row 6: Labials, Liquids & Ha (10)
     [
       _KeyItem('پ', 'پ', 'pa'),
       _KeyItem('پھ', 'پھ', 'pha'),
@@ -131,7 +126,6 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
       _KeyItem('و', 'و', 'va'),
       _KeyItem('ه', 'ه', 'ha'),
     ],
-    // Row 7: Sibilants, Ra & Core Arabic (10)
     [
       _KeyItem('ش', 'ش', 'sha'),
       _KeyItem('ۺ', 'ۺ', 'Sha'),
@@ -144,7 +138,6 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
       _KeyItem('ق', 'ق', 'qa'),
       _KeyItem('ث', 'ث', 'th'),
     ],
-    // Row 8: Remaining Classical Arabic Letters (10)
     [
       _KeyItem('ح', 'ح', 'H'),
       _KeyItem('خ', 'خ', 'kh'),
@@ -159,10 +152,7 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
     ],
   ];
 
-  // Dedicated ?123 Numbers & Symbols layer (strictly 10 keys per row)
-  static const List<List<_KeyItem>> _symbolRows = [
-    _arabicNumberRow,
-    _englishNumberRow,
+  static const List<List<_KeyItem>> _symbolPunctRows = [
     [
       _KeyItem('،', '،', 'ar,', tone: _KeyTone.symbol),
       _KeyItem('؟', '؟', 'ar?', tone: _KeyTone.symbol),
@@ -191,11 +181,11 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
 
   @override
   Widget build(BuildContext context) {
-    final activeNumberRow =
-        widget.arabicDigits ? _arabicNumberRow : _englishNumberRow;
-    final rows = _layer == _KeyboardLayer.letters
-        ? [activeNumberRow, ..._fullLetterRows]
-        : _symbolRows;
+    final symbolRows = widget.arabicDigits
+        ? [_arabicNumberRow, _englishNumberRow, ..._symbolPunctRows]
+        : [_englishNumberRow, _arabicNumberRow, ..._symbolPunctRows];
+
+    final rows = _layer == _KeyboardLayer.letters ? _fullLetterRows : symbolRows;
 
     return SingleChildScrollView(
       child: Card(
@@ -215,7 +205,7 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                 children: [
                   Text(
                     _layer == _KeyboardLayer.letters
-                        ? 'Full 10-Key Keyboard · ${widget.arabicDigits ? '٠–٩' : '0–9'}'
+                        ? 'Arabi-Malayalam Keyboard (All Letters)'
                         : 'Numbers & Symbols (٠-٩ · 0-9)',
                     style: const TextStyle(
                       fontSize: 12,
@@ -239,10 +229,7 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
               Column(
                 children: List.generate(rows.length, (rIdx) {
                   final row = rows[rIdx];
-                  final isNumberRow =
-                      _layer == _KeyboardLayer.letters && rIdx == 0;
-                  final isRtlRow =
-                      _layer == _KeyboardLayer.letters && !isNumberRow;
+                  final isRtlRow = _layer == _KeyboardLayer.letters;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
