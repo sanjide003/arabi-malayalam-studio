@@ -1,0 +1,46 @@
+name: Build Flutter Android APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate Latest Android Platform Scaffold Only
+        run: |
+          flutter create . --platforms=android --org com.arabimalayalam --project-name arabi_malayalam_studio
+          sed -i 's/android:label="[^"]*"/android:label="Arabi-Malayalam Studio"/' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Run Unit Tests (14 Arabi-Malayalam + Manglish + Smart Harakat)
+        run: flutter test
+
+      - name: Build Release APK for Latest Android Phones (arm64-v8a)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arabi-Malayalam-Studio-Android-APK
+          path: build/app/outputs/apk/release/app-release.apk
