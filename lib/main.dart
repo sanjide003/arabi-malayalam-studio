@@ -173,6 +173,19 @@ class _StudioHomePageState extends State<StudioHomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(info.releaseNotes, style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: const Text(
+                  'Tip: Enable "Allow unknown apps" when prompted. If Android says "package conflicts with an existing package", uninstall the older version once and install this APK.',
+                  style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E), height: 1.35),
+                ),
+              ),
               const SizedBox(height: 12),
               if (downloading) ...[
                 LinearProgressIndicator(
@@ -198,6 +211,13 @@ class _StudioHomePageState extends State<StudioHomePage> {
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('Later'),
+              ),
+            if (!downloading)
+              TextButton(
+                onPressed: () {
+                  _copyText(info.apkUrl, 'Copied APK link');
+                },
+                child: const Text('Copy Link'),
               ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),

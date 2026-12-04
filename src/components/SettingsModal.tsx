@@ -195,6 +195,12 @@ export function SettingsModal({
               GitHub Releases
             </a>
           </div>
+
+          <p className="mt-2.5 text-[11px] leading-relaxed text-amber-900/80">
+            Note: If updating from an older build (such as v2.1.6) shows
+            &ldquo;package conflicts with an existing package&rdquo;, uninstall
+            the old app once before installing this release.
+          </p>
         </div>
 
         <div className="flex justify-end gap-2 pt-1">
