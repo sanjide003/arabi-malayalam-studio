@@ -227,10 +227,25 @@ class SuggestionEngine {
     }
 
     final currentArabiWord = arabiText.trim().split(RegExp(r'\s+')).last;
-    final nextList = _nextWordMap[currentArabiWord];
+    var nextList = _nextWordMap[currentArabiWord];
+    if (nextList == null) {
+      final strippedCurrent = _stripDiacritics(currentArabiWord);
+      for (final entry in _nextWordMap.entries) {
+        if (_stripDiacritics(entry.key) == strippedCurrent) {
+          nextList = entry.value;
+          break;
+        }
+      }
+    }
     if (nextList != null) {
       for (final key in nextList) {
         if (out.length >= 7) break;
+        addSug(_byKey(key, isContinuation: true));
+      }
+    }
+
+    if (out.isEmpty) {
+      for (final key in ['assalamu', 'ente', 'keralam', 'nalla']) {
         addSug(_byKey(key, isContinuation: true));
       }
     }

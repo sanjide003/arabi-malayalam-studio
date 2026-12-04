@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-arabi: "Noto Naskh Arabic", "Traditional Arabic", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: #F6F5F0;
+    color: #1C1917;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-arabi {
+  font-family: var(--font-arabi);
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -24,17 +24,59 @@ class ManglishEngine {
     'salam': 'സലാം',
     'assalamu': 'അസ്സലാമു',
     'alaikum': 'അലൈക്കും',
+    'warahmathullahi': 'വറഹ്മത്തുല്ലാഹി',
+    'wabarakathuhu': 'വബറകാതുഹു',
     'madrasa': 'മദ്രസ',
     'usthad': 'ഉസ്താദ്',
+    'ambalam': 'അമ്പലം',
     'kitab': 'കിതാബ്',
     'bismillah': 'ബിസ്മില്ലാഹ്',
     'alhamdulillah': 'അൽഹംദുലില്ലാഹ്',
     'mashallah': 'മാഷാ അല്ലാഹ്',
     'inshallah': 'ഇൻഷാ അല്ലാഹ്',
+    'subhanallah': 'സുബ്ഹാനല്ലാഹ്',
+    'allahu': 'അല്ലാഹു',
+    'akbar': 'അക്ബർ',
+    'rasool': 'റസൂൽ',
+    'nabi': 'നബി',
+    'dua': 'ദുആ',
     'sukham': 'സുഖം',
+    'sukhamaano': 'സുഖമാണോ',
     'nanni': 'നന്ദി',
     'vidyalayam': 'വിദ്യാലയം',
     'pusthakam': 'പുസ്തകം',
+    'amma': 'അമ്മ',
+    'uppa': 'ഉപ്പ',
+    'umma': 'ഉമ്മ',
+    'mazha': 'മഴ',
+    'aksharam': 'അക്ഷരം',
+    'bhasha': 'ഭാഷ',
+    'bhakthi': 'ഭക്തി',
+    'phalam': 'ഫലം',
+    'buddhi': 'ബുദ്ധി',
+    'khadim': 'ഖാദിം',
+    'santhosham': 'സന്തോഷം',
+    'kudumbam': 'കുടുംബം',
+    'jeevitham': 'ജീവിതം',
+    'samayam': 'സമയം',
+    'divasam': 'ദിവസം',
+    'raathri': 'രാത്രി',
+    'ravile': 'രാവിലെ',
+    'nalla': 'നല്ല',
+    'valiya': 'വലിയ',
+    'cheriya': 'ചെറിയ',
+    'ellavarum': 'എല്ലാവരും',
+    'innu': 'ഇന്ന്',
+    'naale': 'നാളെ',
+    'innale': 'ഇന്നലെ',
+    'evide': 'എവിടെ',
+    'enthu': 'എന്ത്',
+    'aaranu': 'ആരാണ്',
+    'varoo': 'വരൂ',
+    'pokam': 'പോകാം',
+    'padikkam': 'പഠിക്കാം',
+    'ezhutham': 'എഴുതാം',
+    'vayikkam': 'വായിക്കാം',
   };
 
   static const List<(String, String)> _consonants = [
@@ -125,7 +167,10 @@ class ManglishEngine {
           i += vMatch.$1.length;
         } else {
           final isEnd = i >= len || !_isAsciiLetter(word[i]);
-          if (isEnd && _finalChillu.containsKey(mlCons)) {
+          final outStr = out.toString();
+          if (isEnd &&
+              _finalChillu.containsKey(mlCons) &&
+              !outStr.endsWith('്')) {
             out.write(_finalChillu[mlCons]!);
           } else if (mlCons == 'മ' &&
               i < len &&

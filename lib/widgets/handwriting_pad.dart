@@ -40,18 +40,21 @@ class _HandwritingPadState extends State<HandwritingPad> {
     Color(0xFFB45309),
   ];
 
-  static const List<(String, String)> _quickMarks = [
-    (ArabiMalayalamEngine.fatha, 'ـَ'),
-    (ArabiMalayalamEngine.kasra, 'ـِ'),
-    (ArabiMalayalamEngine.damma, 'ـُ'),
-    (ArabiMalayalamEngine.shortE, 'ـٚ'),
-    (ArabiMalayalamEngine.shortO, 'ـٗ'),
-    (ArabiMalayalamEngine.sukun, 'ـْ'),
-    (ArabiMalayalamEngine.shadda, 'ـّ'),
+  static const List<(String, String, String)> _quickMarks = [
+    (ArabiMalayalamEngine.fatha, 'ـَ', 'a'),
+    (ArabiMalayalamEngine.kasra, 'ـِ', 'i'),
+    (ArabiMalayalamEngine.damma, 'ـُ', 'u'),
+    (ArabiMalayalamEngine.shortE, 'ـٚ', 'e'),
+    (ArabiMalayalamEngine.shortO, 'ـٗ', 'o'),
+    (ArabiMalayalamEngine.sukun, 'ـْ', 'stop'),
+    (ArabiMalayalamEngine.shadda, 'ـّ', 'dbl'),
   ];
 
   void _classifyStrokes() {
-    if (!_letterMode || _strokes.isEmpty) return;
+    if (!_letterMode || _strokes.isEmpty) {
+      setState(() => _candidates = []);
+      return;
+    }
 
     final dotCount = _strokes.where((s) => s.isDot).length;
     final bodyStrokes = _strokes.where((s) => !s.isDot).toList();
@@ -143,7 +146,10 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     ButtonSegment(value: false, label: Text('Freehand', style: TextStyle(fontSize: 11))),
                   ],
                   selected: {_letterMode},
-                  onSelectionChanged: (v) => setState(() => _letterMode = v.first),
+                  onSelectionChanged: (v) {
+                    setState(() => _letterMode = v.first);
+                    _classifyStrokes();
+                  },
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -225,6 +231,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
             const SizedBox(height: 8),
             Expanded(
               child: Container(
+                constraints: const BoxConstraints(minHeight: 180),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFAFAF9),
                   borderRadius: BorderRadius.circular(14),
@@ -294,16 +301,23 @@ class _HandwritingPadState extends State<HandwritingPad> {
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: const Color(0xFFFDE68A)),
                           ),
-                          child: Center(
-                            child: Text(
-                              m.$2,
-                              style: GoogleFonts.notoNaskhArabic(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF78350F),
-                                height: 1.1,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                m.$2,
+                                style: GoogleFonts.notoNaskhArabic(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF78350F),
+                                  height: 1.05,
+                                ),
                               ),
-                            ),
+                              Text(
+                                m.$3,
+                                style: const TextStyle(fontSize: 9, color: Color(0xFFB45309)),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -331,14 +345,12 @@ class _HandwritingPadState extends State<HandwritingPad> {
                   icon: const Icon(Icons.undo, size: 18),
                   onPressed: _strokes.isEmpty
                       ? null
-                      : () => setState(() {
+                      : () {
+                          setState(() {
                             _strokes.removeLast();
-                            if (_strokes.isEmpty) {
-                              _candidates = [];
-                            } else {
-                              _classifyStrokes();
-                            }
-                          }),
+                          });
+                          _classifyStrokes();
+                        },
                 ),
                 const SizedBox(width: 4),
                 OutlinedButton(

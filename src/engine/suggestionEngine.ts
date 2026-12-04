@@ -1,0 +1,284 @@
+import { malayalamToArabi, stripDiacritics } from './arabiMalayalamEngine';
+
+export interface WordSuggestion {
+  arabi: string;
+  manglish: string;
+  malayalam: string;
+  isContinuation: boolean;
+}
+
+export type StudioTab = 'manglish' | 'malayalam' | 'keyboard' | 'draw';
+
+const LEXICON: ReadonlyArray<[string, string, string]> = [
+  ['assalamu', 'അസ്സലാമു', 'اَس\u0651\u064Eلَامُ'],
+  ['alaikum', 'അലൈക്കും', 'عَلَيْکُمْ'],
+  ['warahmathullahi', 'വറഹ്മത്തുല്ലാഹി', 'وَرَحْمَةُ اللهِ'],
+  ['wabarakathuhu', 'വബറകാതുഹു', 'وَبَرَکَاتُهُ'],
+  ['bismillah', 'ബിസ്മില്ലാഹ്', 'بِسْمِ اللهِ'],
+  ['alhamdulillah', 'അൽഹംദുലില്ലാഹ്', 'اَلْحَمْدُ لِلّٰهِ'],
+  ['inshallah', 'ഇൻഷാ അല്ലാഹ്', 'اِنْ شَاءَ اللهُ'],
+  ['mashallah', 'മാഷാ അല്ലാഹ്', 'مَا شَاءَ اللهُ'],
+  ['subhanallah', 'സുബ്ഹാനല്ലാഹ്', 'سُبْحَانَ اللهِ'],
+  ['allahu', 'അല്ലാഹു', 'اَللهُ'],
+  ['akbar', 'അക്ബർ', 'اَکْبَرْ'],
+  ['rasool', 'റസൂൽ', 'رَسُوْلْ'],
+  ['nabi', 'നബി', 'نَبِيْ'],
+  ['madrasa', 'മദ്രസ', 'مَدْڔَسَ'],
+  ['usthad', 'ഉസ്താദ്', 'اُسْتَادْ'],
+  ['kitab', 'കിതാബ്', 'کِتَابْ'],
+  ['dua', 'ദുആ', 'دُعَاءْ'],
+  ['namaskaram', 'നമസ്കാരം', 'نَمَسْکَاڔَمْ'],
+  ['malayalam', 'മലയാളം', 'مَلَيَاضَمْ'],
+  ['arabimalayalam', 'അറബിമലയാളം', 'اَرَبِمَلَيَاضَمْ'],
+  ['keralam', 'കേരളം', 'کٚيْڔَضَمْ'],
+  ['ente', 'എന്റെ', 'اٚنْڔٚ'],
+  ['ninte', 'നിന്റെ', 'نِنْڔٚ'],
+  ['avante', 'അവന്റെ', 'اَوَنْڔٚ'],
+  ['njangal', 'ഞങ്ങൾ', 'ڿَغْغَضْ'],
+  ['ningal', 'നിങ്ങൾ', 'نِغْغَضْ'],
+  ['amma', 'അമ്മ', 'اَم\u0651\u064E'],
+  ['uppa', 'ഉപ്പ', 'اُپ\u0651\u064E'],
+  ['umma', 'ഉമ്മ', 'اُم\u0651\u064E'],
+  ['palli', 'പള്ളി', 'پَض\u0651\u0650'],
+  ['veedu', 'വീട്', 'وِيْڊْ'],
+  ['naadu', 'നാട്', 'نَاڊْ'],
+  ['vellam', 'വെള്ളം', 'وٚض\u0651\u064Eمْ'],
+  ['mazha', 'മഴ', 'مَژَ'],
+  ['kuttikal', 'കുട്ടികൾ', 'کُڊ\u0651\u0650کَضْ'],
+  ['koottukaar', 'കൂട്ടുകാർ', 'کُوْڊ\u0651\u064Fکَاڔْ'],
+  ['pusthakam', 'പുസ്തകം', 'پُسْتَکَمْ'],
+  ['vidyalayam', 'വിദ്യാലയം', 'وِدْيَالَيَمْ'],
+  ['aksharam', 'അക്ഷരം', 'اَکْۺَڔَمْ'],
+  ['bhasha', 'ഭാഷ', 'بَھاۺَ'],
+  ['sukham', 'സുഖം', 'سُکَھمْ'],
+  ['sukhamaano', 'സുഖമാണോ', 'سُکَھمَاڹٗوْ'],
+  ['nanni', 'നന്ദി', 'نَنْدِ'],
+  ['dukkham', 'ദുഃഖം', 'دُهْکَھمْ'],
+  ['bhakthi', 'ഭക്തി', 'بَھکْتِ'],
+  ['phalam', 'ഫലം', 'پَھلَمْ'],
+  ['buddhi', 'ബുദ്ധി', 'بُد\u0651\u0650ھ'],
+  ['khadim', 'ഖാദിം', 'کَھادِمْ'],
+  ['santhosham', 'സന്തോഷം', 'سَنْتٗوْۺَمْ'],
+  ['kudumbam', 'കുടുംബം', 'کُڗُمْبَمْ'],
+  ['jeevitham', 'ജീവിതം', 'جِيْوِتَمْ'],
+  ['samayam', 'സമയം', 'سَمَيَمْ'],
+  ['divasam', 'ദിവസം', 'دِوَسَمْ'],
+  ['raathri', 'രാത്രി', 'ڔَاتْڔِ'],
+  ['ravile', 'രാവിലെ', 'ڔَاوِلٚ'],
+  ['nalla', 'നല്ല', 'نَل\u0651\u064E'],
+  ['valiya', 'വലിയ', 'وَلِيَ'],
+  ['cheriya', 'ചെറിയ', 'چٚڔِيَ'],
+  ['ellavarum', 'എല്ലാവരും', 'اٚل\u0651\u064Eاوَڔُمْ'],
+  ['innu', 'ഇന്ന്', 'اِن\u0651\u064F'],
+  ['naale', 'നാളെ', 'نَاضٚ'],
+  ['innale', 'ഇന്നലെ', 'اِن\u0651\u064Eلٚ'],
+  ['evide', 'എവിടെ', 'اٚوِڊٚ'],
+  ['enthu', 'എന്ത്', 'اٚنْتُ'],
+  ['aaranu', 'ആരാണ്', 'آڔَاڹْ'],
+  ['varoo', 'വരൂ', 'وَڔُوْ'],
+  ['pokam', 'പോകാം', 'پٗوْکَامْ'],
+  ['padikkam', 'പഠിക്കാം', 'پَڊِھک\u0651\u064Eامْ'],
+  ['ezhutham', 'എഴുതാം', 'اٚژُتَامْ'],
+  ['vayikkam', 'വായിക്കാം', 'وَايِک\u0651\u064Eامْ'],
+];
+
+const NEXT_WORD_MAP: Record<string, string[]> = {
+  'اَس\u0651\u064Eلَامُ': ['alaikum', 'warahmathullahi'],
+  عَلَيْکُمْ: ['warahmathullahi', 'sukhamaano', 'ellavarum'],
+  وَرَحْمَةُ: ['wabarakathuhu'],
+  بِسْمِ: ['allahu', 'inshallah'],
+  اَللهُ: ['akbar', 'alhamdulillah', 'inshallah'],
+  'اٚنْڔٚ': [
+    'veedu',
+    'naadu',
+    'palli',
+    'madrasa',
+    'umma',
+    'uppa',
+    'amma',
+    'kudumbam',
+    'pusthakam',
+  ],
+  'نِنْڔٚ': ['veedu', 'naadu', 'pusthakam', 'kudumbam'],
+  'اَوَنْڔٚ': ['veedu', 'pusthakam', 'koottukaar'],
+  'کٚيْڔَضَمْ': ['malayalam', 'naadu', 'nalla'],
+  مَلَيَاضَمْ: ['bhasha', 'padikkam', 'ezhutham', 'vayikkam'],
+  اَرَبِمَلَيَاضَمْ: ['bhasha', 'padikkam', 'ezhutham', 'kitab'],
+  نَمَسْکَاڔَمْ: ['sukhamaano', 'ellavarum', 'koottukaar'],
+  'نَل\u0651\u064E': ['divasam', 'samayam', 'naadu', 'vellam', 'kuttikal'],
+  'اِن\u0651\u064F': ['nalla', 'ravile', 'madrasa', 'palli'],
+  نَاضٚ: ['ravile', 'madrasa', 'pokam', 'varoo'],
+  مَدْڔَسَ: ['usthad', 'kuttikal', 'kitab', 'padikkam'],
+  'پَض\u0651\u0650': ['dua', 'namaskaram', 'pokam'],
+  'اٚل\u0651\u064Eاوَڔُمْ': ['sukhamaano', 'varoo', 'santhosham'],
+};
+
+function findByKey(
+  manglishKey: string,
+  isContinuation = false,
+): WordSuggestion | null {
+  const found = LEXICON.find(([mg]) => mg === manglishKey);
+  if (!found) return null;
+  return {
+    arabi: found[2],
+    manglish: found[0],
+    malayalam: found[1],
+    isContinuation,
+  };
+}
+
+export function getSuggestions(params: {
+  arabiText: string;
+  manglishText: string;
+  malayalamText: string;
+  activeTab: StudioTab;
+  useFa: boolean;
+  arabicDigits: boolean;
+}): WordSuggestion[] {
+  const {
+    arabiText,
+    manglishText,
+    malayalamText,
+    activeTab,
+    useFa,
+    arabicDigits,
+  } = params;
+  const out: WordSuggestion[] = [];
+  const seen = new Set<string>();
+
+  const addSug = (s: WordSuggestion | null) => {
+    if (!s || seen.has(s.arabi)) return;
+    seen.add(s.arabi);
+    out.push(s);
+  };
+
+  const activeRaw =
+    activeTab === 'manglish'
+      ? manglishText
+      : activeTab === 'malayalam'
+        ? malayalamText
+        : arabiText;
+
+  if (!activeRaw) {
+    for (const key of [
+      'assalamu',
+      'bismillah',
+      'arabimalayalam',
+      'namaskaram',
+      'ente',
+      'keralam',
+    ]) {
+      addSug(findByKey(key, true));
+    }
+    return out;
+  }
+
+  if (/\s$/.test(activeRaw)) {
+    const words = arabiText.trim().split(/\s+/);
+    const lastWord = words[words.length - 1] ?? '';
+    const directNext = NEXT_WORD_MAP[lastWord];
+
+    if (directNext) {
+      for (const key of directNext) {
+        addSug(findByKey(key, true));
+      }
+    } else {
+      const strippedLast = stripDiacritics(lastWord);
+      for (const [entryKey, nextKeys] of Object.entries(NEXT_WORD_MAP)) {
+        if (stripDiacritics(entryKey) === strippedLast) {
+          for (const key of nextKeys) {
+            addSug(findByKey(key, true));
+          }
+          break;
+        }
+      }
+    }
+
+    for (const key of [
+      'nalla',
+      'ente',
+      'inshallah',
+      'alhamdulillah',
+      'santhosham',
+      'nanni',
+    ]) {
+      if (out.length >= 7) break;
+      addSug(findByKey(key, true));
+    }
+    return out;
+  }
+
+  if (activeTab === 'manglish' && manglishText) {
+    const token = (manglishText.split(/\s+/).pop() ?? '').toLowerCase();
+    if (token) {
+      for (const [mg, ml] of LEXICON) {
+        if (mg.startsWith(token)) {
+          addSug({
+            arabi: malayalamToArabi(ml, { useFa, arabicDigits }),
+            manglish: mg,
+            malayalam: ml,
+            isContinuation: false,
+          });
+        }
+        if (out.length >= 7) break;
+      }
+    }
+  } else if (activeTab === 'malayalam' && malayalamText) {
+    const token = malayalamText.split(/\s+/).pop() ?? '';
+    if (token) {
+      for (const [mg, ml] of LEXICON) {
+        if (ml.startsWith(token)) {
+          addSug({
+            arabi: malayalamToArabi(ml, { useFa, arabicDigits }),
+            manglish: mg,
+            malayalam: ml,
+            isContinuation: false,
+          });
+        }
+        if (out.length >= 7) break;
+      }
+    }
+  } else {
+    const token = arabiText.split(/\s+/).pop() ?? '';
+    const strippedToken = stripDiacritics(token);
+    if (strippedToken) {
+      for (const [mg, ml, ar] of LEXICON) {
+        if (
+          ar.startsWith(token) ||
+          stripDiacritics(ar).startsWith(strippedToken)
+        ) {
+          addSug({
+            arabi: ar,
+            manglish: mg,
+            malayalam: ml,
+            isContinuation: false,
+          });
+        }
+        if (out.length >= 7) break;
+      }
+    }
+  }
+
+  const currentArabiWord = arabiText.trim().split(/\s+/).pop() ?? '';
+  const directNext = NEXT_WORD_MAP[currentArabiWord];
+  const nextKeys =
+    directNext ??
+    Object.entries(NEXT_WORD_MAP).find(
+      ([k]) => stripDiacritics(k) === stripDiacritics(currentArabiWord),
+    )?.[1];
+
+  if (nextKeys) {
+    for (const key of nextKeys) {
+      if (out.length >= 7) break;
+      addSug(findByKey(key, true));
+    }
+  }
+
+  if (out.length === 0) {
+    for (const key of ['assalamu', 'ente', 'keralam', 'nalla']) {
+      addSug(findByKey(key, true));
+    }
+  }
+
+  return out;
+}

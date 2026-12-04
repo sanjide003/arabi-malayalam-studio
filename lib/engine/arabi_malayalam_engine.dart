@@ -30,6 +30,10 @@ class ArabiMalayalamEngine {
     '\u064B', '\u064C', '\u064D', '\u0670',
   };
 
+  static const Set<String> _vowelMarks = {
+    fatha, kasra, damma, shortE, shortO, sukun,
+  };
+
   static const Map<String, String> _indepVowels = {
     '\u0D05': '\u0627\u064E',
     '\u0D06': '\u0622',
@@ -38,12 +42,15 @@ class ArabiMalayalamEngine {
     '\u0D09': '\u0627\u064F',
     '\u0D0A': '\u0627\u064F\u0648\u0652',
     '\u0D0B': '\u0694\u0652',
+    '\u0D0C': '\u0644\u0652',
     '\u0D0E': '\u0627\u065A',
     '\u0D0F': '\u0627\u065A\u064A\u0652',
     '\u0D10': '\u0627\u064E\u064A\u0652',
     '\u0D12': '\u0627\u0657',
     '\u0D13': '\u0627\u0657\u0648\u0652',
     '\u0D14': '\u0627\u064E\u0648\u0652',
+    '\u0D60': '\u0694\u0652',
+    '\u0D61': '\u0644\u0652',
   };
 
   static const Map<String, _VowelParts> _depVowels = {
@@ -53,6 +60,7 @@ class ArabiMalayalamEngine {
     '\u0D41': _VowelParts(damma, ''),
     '\u0D42': _VowelParts(damma, '\u0648\u0652'),
     '\u0D43': _VowelParts(sukun, '\u0694\u0652'),
+    '\u0D44': _VowelParts(sukun, '\u0694\u0652'),
     '\u0D46': _VowelParts(shortE, ''),
     '\u0D47': _VowelParts(shortE, '\u064A\u0652'),
     '\u0D48': _VowelParts(fatha, '\u064A\u0652'),
@@ -64,6 +72,7 @@ class ArabiMalayalamEngine {
 
   static const _VowelParts _inherentA = _VowelParts(fatha, '');
   static const _VowelParts _viramaVowel = _VowelParts(sukun, '');
+  static const _VowelParts _samvruthokaram = _VowelParts(damma, '');
 
   static const Map<String, String> _chillus = {
     '\u0D7A': '\u06B9\u0652',
@@ -149,7 +158,8 @@ class ArabiMalayalamEngine {
         .replaceAll('\u200C', '')
         .replaceAll('\u200D', '')
         .replaceAll('\u0D46\u0D3E', '\u0D4A')
-        .replaceAll('\u0D47\u0D3E', '\u0D4B');
+        .replaceAll('\u0D47\u0D3E', '\u0D4B')
+        .replaceAll('\u0D46\u0D57', '\u0D4C');
 
     final out = StringBuffer();
     int i = 0;
@@ -159,6 +169,9 @@ class ArabiMalayalamEngine {
       if (idx < n) {
         final next = text[idx];
         if (next == '\u0D4D') return (_viramaVowel, idx + 1);
+        if (next == '\u0D41' && idx + 1 < n && text[idx + 1] == '\u0D4D') {
+          return (_samvruthokaram, idx + 2);
+        }
         final dep = _depVowels[next];
         if (dep != null) return (dep, idx + 1);
       }
@@ -242,6 +255,14 @@ class ArabiMalayalamEngine {
         i++;
         continue;
       }
+      if (ch == '\u0D4D') {
+        final currentStr = out.toString();
+        if (!currentStr.endsWith(sukun)) {
+          out.write(sukun);
+        }
+        i++;
+        continue;
+      }
 
       if (arabicDigits) {
         final code = ch.codeUnitAt(0);
@@ -267,6 +288,11 @@ class ArabiMalayalamEngine {
         i++;
         continue;
       }
+      if (ch == ';') {
+        out.write('؛');
+        i++;
+        continue;
+      }
 
       out.write(ch);
       i++;
@@ -275,9 +301,12 @@ class ArabiMalayalamEngine {
     return out.toString();
   }
 
-  static (String, int) smartInsert(String current, int start, int end, String insert) {
-    final safeStart = start < 0 ? current.length : start.clamp(0, current.length);
-    final safeEnd = end < 0 ? current.length : end.clamp(safeStart, current.length);
+  static (String, int) smartInsert(
+      String current, int start, int end, String insert) {
+    final safeStart =
+        start < 0 ? current.length : start.clamp(0, current.length);
+    final safeEnd =
+        end < 0 ? current.length : end.clamp(safeStart, current.length);
     final before = current.substring(0, safeStart);
     final after = current.substring(safeEnd);
 
@@ -287,12 +316,23 @@ class ArabiMalayalamEngine {
         baseIdx--;
       }
       if (baseIdx >= 0 && aspiratedBases.contains(before[baseIdx])) {
+        final existingMarks = before.substring(baseIdx + 1, before.length - 1);
         String newBefore;
-        if (insert == shadda && before.length - 1 > baseIdx + 1) {
+        if (insert == shadda) {
+          if (existingMarks.contains(shadda)) {
+            return (current, safeStart);
+          }
           newBefore = before.substring(0, baseIdx + 1) +
               shadda +
-              before.substring(baseIdx + 1, before.length - 1) +
+              existingMarks +
               asp;
+        } else if (_vowelMarks.contains(insert)) {
+          final preserved = existingMarks
+              .split('')
+              .where((ch) => !_vowelMarks.contains(ch))
+              .join();
+          newBefore =
+              before.substring(0, baseIdx + 1) + preserved + insert + asp;
         } else {
           newBefore = before.substring(0, before.length - 1) + insert + asp;
         }

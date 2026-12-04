@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -53,6 +54,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   String _mlPreview = '';
   List<WordSuggestion> _suggestions = [];
   AppUpdateInfo? _pendingUpdate;
+  AppUpdateInfo? _webApkStatus;
 
   @override
   void initState() {
@@ -70,10 +72,83 @@ class _StudioHomePageState extends State<StudioHomePage> {
   }
 
   Future<void> _checkUpdatesSilently() async {
-    final info = await UpdateService.checkForUpdate();
+    final info = await UpdateService.checkForUpdate(includeCurrentForWeb: kIsWeb);
     if (!mounted || info == null) return;
+    if (kIsWeb) {
+      setState(() => _webApkStatus = info);
+      return;
+    }
     setState(() => _pendingUpdate = info);
     _showUpdateDialog(info);
+  }
+
+  void _showApkStatusDialog() {
+    final info = _webApkStatus;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.android_rounded, color: Color(0xFF064E3B)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Android App v${info?.version ?? UpdateService.currentVersion}',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              info == null
+                  ? 'Checking GitHub Releases for the latest APK...'
+                  : info.hasApkAsset
+                      ? 'Direct Android APK release is available.'
+                      : info.releaseNotes,
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Release URL (tap Copy):',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF57534E)),
+            ),
+            const SizedBox(height: 4),
+            SelectableText(
+              (info != null && info.hasApkAsset)
+                  ? info.apkUrl
+                  : UpdateService.releasesPageUrl,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF064E3B)),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _checkUpdatesSilently();
+              if (mounted) _showSnack('Checked GitHub Releases');
+            },
+            child: const Text('Refresh'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
+            onPressed: () {
+              final url = (info != null && info.hasApkAsset)
+                  ? info.apkUrl
+                  : UpdateService.releasesPageUrl;
+              _copyText(url, 'Copied GitHub APK link');
+              Navigator.pop(ctx);
+            },
+            icon: const Icon(Icons.copy_rounded, size: 15),
+            label: Text((info != null && info.hasApkAsset) ? 'Copy APK Link' : 'Copy Releases Link'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showUpdateDialog(AppUpdateInfo info) {
@@ -350,13 +425,17 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    'App Version v${UpdateService.currentVersion} (Build ${UpdateService.currentBuildNumber})',
+                    'App Version v${UpdateService.currentVersion}',
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    _pendingUpdate != null
-                        ? 'Update v${_pendingUpdate!.version} ready to install'
-                        : 'Tap to check for new updates',
+                    kIsWeb
+                        ? (_webApkStatus?.hasApkAsset == true
+                            ? 'APK v${_webApkStatus!.version} available on GitHub'
+                            : 'Check GitHub Releases APK status')
+                        : (_pendingUpdate != null
+                            ? 'Update v${_pendingUpdate!.version} ready to install'
+                            : 'Tap to check for new updates'),
                     style: const TextStyle(fontSize: 11),
                   ),
                   trailing: FilledButton.tonal(
@@ -364,9 +443,15 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         ? null
                         : () async {
                             setLocal(() => checking = true);
-                            final info = await UpdateService.checkForUpdate();
+                            final info = await UpdateService.checkForUpdate(includeCurrentForWeb: kIsWeb);
                             setLocal(() => checking = false);
                             if (!mounted) return;
+                            if (kIsWeb) {
+                              setState(() => _webApkStatus = info);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              _showApkStatusDialog();
+                              return;
+                            }
                             if (info != null) {
                               setState(() => _pendingUpdate = info);
                               if (ctx.mounted) Navigator.pop(ctx);
@@ -375,7 +460,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                               _showSnack('You are on the latest version');
                             }
                           },
-                    child: Text(checking ? '...' : 'Update', style: const TextStyle(fontSize: 12)),
+                    child: Text(checking ? '...' : (kIsWeb ? 'APK' : 'Update'), style: const TextStyle(fontSize: 12)),
                   ),
                 ),
               ],
@@ -406,6 +491,165 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
+  Widget _buildOutputCard() {
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE7E5E4)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Arabi-Malayalam',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF064E3B)),
+                ),
+                Row(
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => _copyText(_arabiController.text, 'Copied to clipboard'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF064E3B),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        minimumSize: const Size(0, 30),
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 14),
+                      label: const Text('Copy', style: TextStyle(fontSize: 12)),
+                    ),
+                    const SizedBox(width: 6),
+                    OutlinedButton(
+                      onPressed: () {
+                        setState(() {
+                          _arabiController.clear();
+                          _manglishController.clear();
+                          _malayalamController.clear();
+                          _mlPreview = '';
+                          _refreshSuggestions();
+                        });
+                      },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        minimumSize: const Size(0, 30),
+                      ),
+                      child: const Text('Clear', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _arabiController,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.right,
+              maxLines: 3,
+              minLines: 2,
+              onChanged: (_) => setState(_refreshSuggestions),
+              style: GoogleFonts.notoNaskhArabic(
+                fontSize: _outputFontSize,
+                height: 1.75,
+                color: const Color(0xFF1C1917),
+              ),
+              decoration: InputDecoration(
+                hintText: 'Arabi-Malayalam output appears here...',
+                hintTextDirection: TextDirection.ltr,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                filled: true,
+                fillColor: const Color(0xFFF0FDF4),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSuggestionsStrip() {
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _suggestions.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (_, idx) {
+          final sug = _suggestions[idx];
+          return ActionChip(
+            backgroundColor: sug.isContinuation ? const Color(0xFFECFDF5) : Colors.white,
+            side: BorderSide(
+              color: sug.isContinuation ? const Color(0xFF6EE7B7) : const Color(0xFFD6D3D1),
+            ),
+            visualDensity: VisualDensity.compact,
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  sug.arabi,
+                  textDirection: TextDirection.rtl,
+                  style: GoogleFonts.notoNaskhArabic(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF064E3B),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  sug.manglish,
+                  style: const TextStyle(fontSize: 10, color: Color(0xFF78716C)),
+                ),
+              ],
+            ),
+            onPressed: () => _applySuggestion(sug),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildInputTabs() {
+    return SegmentedButton<int>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: 0, label: Text('Manglish', style: TextStyle(fontSize: 12))),
+        ButtonSegment(value: 1, label: Text('Malayalam', style: TextStyle(fontSize: 12))),
+        ButtonSegment(value: 2, label: Text('Keyboard', style: TextStyle(fontSize: 12))),
+        ButtonSegment(value: 3, label: Text('Draw', style: TextStyle(fontSize: 12))),
+      ],
+      selected: {_tabIndex},
+      onSelectionChanged: (v) {
+        setState(() {
+          _tabIndex = v.first;
+          _refreshSuggestions();
+        });
+      },
+    );
+  }
+
+  Widget _buildActivePanel() {
+    return _tabIndex == 0
+        ? _buildManglishPanel()
+        : _tabIndex == 1
+            ? _buildMalayalamPanel()
+            : _tabIndex == 2
+                ? ArabiKeyboard(onInsert: _insertSmart, onBackspace: _backspaceSmart)
+                : HandwritingPad(onInsert: _insertSmart, onBackspace: _backspaceSmart);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -422,7 +666,25 @@ class _StudioHomePageState extends State<StudioHomePage> {
           ],
         ),
         actions: [
-          if (_pendingUpdate != null)
+          if (kIsWeb)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: FilledButton.tonalIcon(
+                onPressed: _showApkStatusDialog,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: const Color(0xFF1C1917),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 34),
+                ),
+                icon: const Icon(Icons.download_rounded, size: 15),
+                label: Text(
+                  _webApkStatus?.hasApkAsset == true ? 'APK v${_webApkStatus!.version}' : 'APK',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+            )
+          else if (_pendingUpdate != null)
             IconButton(
               tooltip: 'Install Update',
               icon: const Icon(Icons.system_update_rounded, color: Colors.amberAccent),
@@ -436,168 +698,64 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Card(
-                elevation: 0,
-                color: Colors.white,
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFE7E5E4)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Arabi-Malayalam',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF064E3B)),
-                          ),
-                          Row(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 900;
+            if (isWide) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1140),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              FilledButton.icon(
-                                onPressed: () => _copyText(_arabiController.text, 'Copied to clipboard'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF064E3B),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  minimumSize: const Size(0, 30),
-                                ),
-                                icon: const Icon(Icons.copy_rounded, size: 14),
-                                label: const Text('Copy', style: TextStyle(fontSize: 12)),
-                              ),
-                              const SizedBox(width: 6),
-                              OutlinedButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _arabiController.clear();
-                                    _manglishController.clear();
-                                    _malayalamController.clear();
-                                    _mlPreview = '';
-                                    _refreshSuggestions();
-                                  });
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  minimumSize: const Size(0, 30),
-                                ),
-                                child: const Text('Clear', style: TextStyle(fontSize: 12)),
-                              ),
+                              _buildOutputCard(),
+                              const SizedBox(height: 10),
+                              _buildSuggestionsStrip(),
                             ],
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _arabiController,
-                        textDirection: TextDirection.rtl,
-                        textAlign: TextAlign.right,
-                        maxLines: 2,
-                        minLines: 2,
-                        onChanged: (_) => setState(_refreshSuggestions),
-                        style: GoogleFonts.notoNaskhArabic(
-                          fontSize: _outputFontSize,
-                          height: 1.75,
-                          color: const Color(0xFF1C1917),
                         ),
-                        decoration: InputDecoration(
-                          hintText: 'Arabi-Malayalam output appears here...',
-                          hintTextDirection: TextDirection.ltr,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          filled: true,
-                          fillColor: const Color(0xFFF0FDF4),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          flex: 7,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildInputTabs(),
+                              const SizedBox(height: 10),
+                              Expanded(child: _buildActivePanel()),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
+              );
+            }
 
-              SizedBox(
-                height: 40,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _suggestions.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 6),
-                  itemBuilder: (_, idx) {
-                    final sug = _suggestions[idx];
-                    return ActionChip(
-                      backgroundColor: sug.isContinuation ? const Color(0xFFECFDF5) : Colors.white,
-                      side: BorderSide(
-                        color: sug.isContinuation ? const Color(0xFF6EE7B7) : const Color(0xFFD6D3D1),
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            sug.arabi,
-                            textDirection: TextDirection.rtl,
-                            style: GoogleFonts.notoNaskhArabic(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF064E3B),
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            sug.manglish,
-                            style: const TextStyle(fontSize: 10, color: Color(0xFF78716C)),
-                          ),
-                        ],
-                      ),
-                      onPressed: () => _applySuggestion(sug),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('Manglish', style: TextStyle(fontSize: 12))),
-                  ButtonSegment(value: 1, label: Text('Malayalam', style: TextStyle(fontSize: 12))),
-                  ButtonSegment(value: 2, label: Text('Keyboard', style: TextStyle(fontSize: 12))),
-                  ButtonSegment(value: 3, label: Text('Draw', style: TextStyle(fontSize: 12))),
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildOutputCard(),
+                  const SizedBox(height: 8),
+                  _buildSuggestionsStrip(),
+                  const SizedBox(height: 8),
+                  _buildInputTabs(),
+                  const SizedBox(height: 8),
+                  Expanded(child: _buildActivePanel()),
                 ],
-                selected: {_tabIndex},
-                onSelectionChanged: (v) {
-                  setState(() {
-                    _tabIndex = v.first;
-                    _refreshSuggestions();
-                  });
-                },
               ),
-              const SizedBox(height: 8),
-
-              Expanded(
-                child: _tabIndex == 0
-                    ? _buildManglishPanel()
-                    : _tabIndex == 1
-                        ? _buildMalayalamPanel()
-                        : _tabIndex == 2
-                            ? ArabiKeyboard(onInsert: _insertSmart, onBackspace: _backspaceSmart)
-                            : HandwritingPad(onInsert: _insertSmart, onBackspace: _backspaceSmart),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

@@ -1,4 +1,5 @@
 {
   "cleanUrls": true,
-  "outputDirectory": "web_site"
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist"
 }
