@@ -32,6 +32,9 @@ class UpdateService {
     defaultValue: 'sanjide003/arabi-malayalam-studio',
   );
 
+  static String get directApkDownloadUrl =>
+      'https://github.com/$githubRepo/releases/latest/download/arabi-malayalam-studio.apk';
+
   static String get releasesPageUrl => 'https://github.com/$githubRepo/releases';
 
   static String get versionJsonUrl =>
@@ -109,10 +112,10 @@ class UpdateService {
       return AppUpdateInfo(
         version: currentVersion,
         buildNumber: currentBuildNumber,
-        apkUrl: '',
+        apkUrl: directApkDownloadUrl,
         releasesPageUrl: releasesPageUrl,
-        releaseNotes: 'No new release is available right now.',
-        hasApkAsset: false,
+        releaseNotes: 'Direct Android APK download is ready.',
+        hasApkAsset: true,
       );
     }
     return null;

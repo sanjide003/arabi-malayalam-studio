@@ -1,5 +1,7 @@
 export const APP_REPO = 'sanjide003/arabi-malayalam-studio';
+export const APP_SHARE_URL = 'https://arabi-malayalam-studio.vercel.app';
 export const CURRENT_APP_VERSION = '2.1.0';
+export const DIRECT_APK_DOWNLOAD_URL = `https://github.com/${APP_REPO}/releases/latest/download/arabi-malayalam-studio.apk`;
 
 export type ApkStatus = 'checking' | 'available' | 'unavailable';
 
@@ -7,11 +9,9 @@ export interface ApkReleaseInfo {
   status: ApkStatus;
   version: string;
   apkUrl: string;
-  releasesPageUrl: string;
   releaseNotes: string;
 }
 
-const RELEASES_PAGE_URL = `https://github.com/${APP_REPO}/releases`;
 const VERSION_JSON_URL = `https://github.com/${APP_REPO}/releases/latest/download/version.json`;
 const GITHUB_API_LATEST_URL = `https://api.github.com/repos/${APP_REPO}/releases/latest`;
 
@@ -31,16 +31,13 @@ export async function fetchApkReleaseStatus(): Promise<ApkReleaseInfo> {
         apkUrl?: string;
         releaseNotes?: string;
       };
-      if (data.apkUrl) {
-        return {
-          status: 'available',
-          version: data.version ?? CURRENT_APP_VERSION,
-          apkUrl: data.apkUrl,
-          releasesPageUrl: RELEASES_PAGE_URL,
-          releaseNotes:
-            data.releaseNotes ?? 'Direct native Android APK ready for download.',
-        };
-      }
+      return {
+        status: 'available',
+        version: data.version ?? CURRENT_APP_VERSION,
+        apkUrl: data.apkUrl || DIRECT_APK_DOWNLOAD_URL,
+        releaseNotes:
+          data.releaseNotes ?? 'Direct native Android APK ready for download.',
+      };
     }
   } catch {
     // Fall through to GitHub Releases API check
@@ -55,26 +52,22 @@ export async function fetchApkReleaseStatus(): Promise<ApkReleaseInfo> {
     if (apiRes.ok) {
       const rel = (await apiRes.json()) as {
         tag_name?: string;
-        html_url?: string;
-        body?: string;
         assets?: Array<{ name?: string; browser_download_url?: string }>;
       };
       const apkAsset =
         rel.assets?.find(
           (a) => a.name?.toLowerCase() === 'arabi-malayalam-studio.apk',
         ) ?? rel.assets?.find((a) => a.name?.toLowerCase().endsWith('.apk'));
-      if (apkAsset?.browser_download_url) {
-        return {
-          status: 'available',
-          version: (rel.tag_name ?? CURRENT_APP_VERSION).replace(/^v/i, ''),
-          apkUrl: apkAsset.browser_download_url,
-          releasesPageUrl: rel.html_url ?? RELEASES_PAGE_URL,
-          releaseNotes: `Version ${(rel.tag_name ?? CURRENT_APP_VERSION).replace(/^v/i, '')} is ready.`,
-        };
-      }
+      const version = (rel.tag_name ?? CURRENT_APP_VERSION).replace(/^v/i, '');
+      return {
+        status: 'available',
+        version,
+        apkUrl: apkAsset?.browser_download_url || DIRECT_APK_DOWNLOAD_URL,
+        releaseNotes: `Version ${version} is ready for Android.`,
+      };
     }
   } catch {
-    // Fall through to safe fallback
+    // Fall through to direct latest APK URL fallback
   } finally {
     clearTimeout(timer);
   }
@@ -82,8 +75,7 @@ export async function fetchApkReleaseStatus(): Promise<ApkReleaseInfo> {
   return {
     status: 'unavailable',
     version: CURRENT_APP_VERSION,
-    apkUrl: '',
-    releasesPageUrl: RELEASES_PAGE_URL,
-    releaseNotes: 'No published APK release was found yet.',
+    apkUrl: DIRECT_APK_DOWNLOAD_URL,
+    releaseNotes: 'Direct Android APK download is available below.',
   };
 }

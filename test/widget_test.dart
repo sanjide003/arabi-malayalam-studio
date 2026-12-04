@@ -1,8 +1,5 @@
-import 'dart:ui';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:arabi_malayalam_studio/engine/arabi_malayalam_engine.dart';
-import 'package:arabi_malayalam_studio/engine/handwriting_classifier.dart';
 import 'package:arabi_malayalam_studio/engine/manglish_engine.dart';
 import 'package:arabi_malayalam_studio/engine/suggestion_engine.dart';
 
@@ -90,37 +87,5 @@ void main() {
       activeTab: 0,
     );
     expect(trailingUnmapped, isEmpty);
-  });
-
-  test('HandwritingWordRecognizer clusters multiple RTL glyphs into a word', () {
-    // Right glyph (around x=220): vertical bar -> 'ا' / 'ل'
-    final rightStroke = Stroke(
-      Colors.black,
-      4.0,
-      const [Offset(220, 40), Offset(220, 120)],
-      isDot: false,
-    );
-    // Left glyph (around x=80): wide stroke + 1 dot below -> 'ب'
-    final leftStroke = Stroke(
-      Colors.black,
-      4.0,
-      const [Offset(110, 80), Offset(60, 90), Offset(40, 80)],
-      isDot: false,
-    );
-    final leftDot = Stroke(
-      Colors.black,
-      4.0,
-      const [Offset(75, 115), Offset(76, 116)],
-      isDot: true,
-    );
-
-    final res = HandwritingWordRecognizer.recognizeWord([
-      rightStroke,
-      leftStroke,
-      leftDot,
-    ]);
-    expect(res.glyphCount, 2);
-    expect(res.primaryWord.length, greaterThanOrEqualTo(2));
-    expect(res.candidates.any((c) => c.isWord), isTrue);
   });
 }

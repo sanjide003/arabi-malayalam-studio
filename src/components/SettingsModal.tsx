@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { Download, ExternalLink, RefreshCw, X } from 'lucide-react';
+import { Download, RefreshCw, Share2, X } from 'lucide-react';
 import {
   CURRENT_APP_VERSION,
+  DIRECT_APK_DOWNLOAD_URL,
   type ApkReleaseInfo,
 } from '../services/releaseService';
 
@@ -9,6 +10,7 @@ interface SettingsModalProps {
   open: boolean;
   apkInfo: ApkReleaseInfo;
   onRefreshApk: () => void;
+  onShareApp: () => void;
   onClose: () => void;
 }
 
@@ -16,6 +18,7 @@ export function SettingsModal({
   open,
   apkInfo,
   onRefreshApk,
+  onShareApp,
   onClose,
 }: SettingsModalProps) {
   useEffect(() => {
@@ -30,7 +33,8 @@ export function SettingsModal({
   if (!open) return null;
 
   const isChecking = apkInfo.status === 'checking';
-  const hasApk = apkInfo.status === 'available' && Boolean(apkInfo.apkUrl);
+  const hasDetectedVersion = apkInfo.status === 'available';
+  const downloadUrl = apkInfo.apkUrl || DIRECT_APK_DOWNLOAD_URL;
 
   return (
     <div
@@ -82,9 +86,9 @@ export function SettingsModal({
             <span className="text-xs font-bold text-[#064E3B] tabular-nums">
               {isChecking
                 ? 'Checking latest release...'
-                : hasApk
+                : hasDetectedVersion
                   ? `Latest Version v${apkInfo.version}`
-                  : 'No New Release Found'}
+                  : 'Direct Android APK'}
             </span>
 
             <button
@@ -103,35 +107,33 @@ export function SettingsModal({
 
           <p className="mt-2 text-xs leading-relaxed text-stone-600">
             {isChecking
-              ? 'Connecting to GitHub Releases...'
-              : hasApk
-                ? `Version ${apkInfo.version} is ready for Android.`
-                : 'Your app is checked against the latest release channel.'}
+              ? 'Checking the latest Android package...'
+              : hasDetectedVersion
+                ? `Version ${apkInfo.version} is ready for direct Android APK download.`
+                : 'Download the latest Android APK directly or share this studio.'}
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onShareApp}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3.5 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-50 whitespace-nowrap"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Share App
+          </button>
+
           <a
-            href={apkInfo.releasesPageUrl}
+            href={downloadUrl}
+            download="arabi-malayalam-studio.apk"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-semibold text-white transition hover:bg-[#047857] whitespace-nowrap"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
-            Releases
+            <Download className="h-3.5 w-3.5" />
+            {hasDetectedVersion ? `Download v${apkInfo.version}` : 'Download APK'}
           </a>
-
-          {hasApk && (
-            <a
-              href={apkInfo.apkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-semibold text-white transition hover:bg-[#047857]"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download v{apkInfo.version}
-            </a>
-          )}
         </div>
       </div>
     </div>

@@ -3,12 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:share_plus/share_plus.dart';
 import 'engine/arabi_malayalam_engine.dart';
 import 'engine/manglish_engine.dart';
 import 'engine/suggestion_engine.dart';
 import 'services/update_service.dart';
 import 'widgets/arabi_keyboard.dart';
-import 'widgets/handwriting_pad.dart';
 
 void main() {
   runApp(const ArabiMalayalamApp());
@@ -46,11 +46,13 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final TextEditingController _arabiController = TextEditingController();
   final TextEditingController _manglishController = TextEditingController();
   final TextEditingController _malayalamController = TextEditingController();
+  final ScrollController _arabiScrollController = ScrollController();
   final FocusNode _arabiFocusNode = FocusNode();
 
   static const double _outputFontSize = 22;
   static const bool _useFa = false;
   static const bool _arabicDigits = true;
+  static const String _shareUrl = 'https://arabi-malayalam-studio.vercel.app';
 
   int _tabIndex = 0;
   bool _showGuide = false;
@@ -70,6 +72,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   @override
   void dispose() {
     _arabiFocusNode.dispose();
+    _arabiScrollController.dispose();
     _arabiController.dispose();
     _manglishController.dispose();
     _malayalamController.dispose();
@@ -106,6 +109,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
+  Future<void> _shareApp() async {
+    try {
+      await Share.share(
+        'Arabi-Malayalam Studio — Write Arabi-Malayalam from Manglish, Malayalam, or Keyboard:\n$_shareUrl',
+        subject: 'Arabi-Malayalam Studio',
+      );
+    } catch (_) {
+      await Clipboard.setData(const ClipboardData(text: _shareUrl));
+      if (mounted) _showSnack('App link copied to clipboard');
+    }
+  }
+
   void _showApkStatusDialog() {
     final info = _webApkStatus;
     showDialog(
@@ -135,16 +150,22 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ),
         content: Text(
           info == null
-              ? 'Checking GitHub Releases for the latest version...'
-              : info.hasApkAsset
-                  ? 'Version ${info.version} is ready to download.'
-                  : info.releaseNotes,
+              ? 'Checking for the latest Android APK...'
+              : 'Version ${info.version} is ready for direct Android APK download.',
           style: const TextStyle(fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Close'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _shareApp();
+            },
+            icon: const Icon(Icons.share_rounded, size: 16),
+            label: const Text('Share App'),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
@@ -287,6 +308,20 @@ class _StudioHomePageState extends State<StudioHomePage> {
     });
   }
 
+  void _scrollOutputToCaret(int caret, String text) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_arabiScrollController.hasClients) return;
+      final maxExtent = _arabiScrollController.position.maxScrollExtent;
+      if (maxExtent <= 0) return;
+      if (caret >= text.length || text.isEmpty) {
+        _arabiScrollController.jumpTo(maxExtent);
+      } else {
+        final ratio = (caret / text.length).clamp(0.0, 1.0);
+        _arabiScrollController.jumpTo((maxExtent * ratio).clamp(0.0, maxExtent));
+      }
+    });
+  }
+
   void _moveCaret(String direction) {
     final text = _arabiController.text;
     final len = text.length;
@@ -348,6 +383,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
     });
     _arabiFocusNode.requestFocus();
+    _scrollOutputToCaret(nextPos, text);
   }
 
   void _syncFromManglish() {
@@ -366,6 +402,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
       _refreshSuggestions();
     });
+    _scrollOutputToCaret(full.length, full);
   }
 
   void _syncFromMalayalam() {
@@ -382,6 +419,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
       _refreshSuggestions();
     });
+    _scrollOutputToCaret(full.length, full);
   }
 
   void _applySuggestion(WordSuggestion sug) {
@@ -430,6 +468,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         );
         _refreshSuggestions();
       });
+      _scrollOutputToCaret(next.length, next);
     }
   }
 
@@ -455,6 +494,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
       _refreshSuggestions();
     });
+    _scrollOutputToCaret(pos, updated);
   }
 
   void _backspaceSmart() {
@@ -488,6 +528,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
       _refreshSuggestions();
     });
+    _scrollOutputToCaret(pos, updated);
   }
 
   void _copyText(String text, String message) {
@@ -591,6 +632,14 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   onPressed: () => Navigator.pop(ctx),
                   child: const Text('Close'),
                 ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _shareApp();
+                  },
+                  icon: const Icon(Icons.share_rounded, size: 16),
+                  label: const Text('Share App'),
+                ),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
                   onPressed: checking
@@ -683,8 +732,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
             const SizedBox(height: 4),
             TextField(
               controller: _arabiController,
+              scrollController: _arabiScrollController,
               focusNode: _arabiFocusNode,
-              keyboardType: (_tabIndex == 2 || _tabIndex == 3)
+              keyboardType: _tabIndex == 2
                   ? TextInputType.none
                   : TextInputType.multiline,
               textDirection: TextDirection.rtl,
@@ -692,6 +742,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
               maxLines: 2,
               minLines: 1,
               onChanged: (val) {
+                final selPos = _arabiController.selection.start < 0
+                    ? val.length
+                    : _arabiController.selection.start;
                 setState(() {
                   _committedPrefix = val;
                   if (_tabIndex == 0) {
@@ -702,6 +755,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   }
                   _refreshSuggestions();
                 });
+                _scrollOutputToCaret(selPos, val);
               },
               style: GoogleFonts.notoNaskhArabic(
                 fontSize: _outputFontSize,
@@ -879,7 +933,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ButtonSegment(value: 0, label: Text('Manglish', style: TextStyle(fontSize: 12))),
         ButtonSegment(value: 1, label: Text('Malayalam', style: TextStyle(fontSize: 12))),
         ButtonSegment(value: 2, label: Text('Keyboard', style: TextStyle(fontSize: 12))),
-        ButtonSegment(value: 3, label: Text('Draw', style: TextStyle(fontSize: 12))),
       ],
       selected: {_tabIndex},
       onSelectionChanged: (v) => _switchTab(v.first),
@@ -891,13 +944,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ? _buildManglishPanel()
         : _tabIndex == 1
             ? _buildMalayalamPanel()
-            : _tabIndex == 2
-                ? ArabiKeyboard(
-                    arabicDigits: _arabicDigits,
-                    onInsert: _insertSmart,
-                    onBackspace: _backspaceSmart,
-                  )
-                : HandwritingPad(onInsert: _insertSmart, onBackspace: _backspaceSmart);
+            : ArabiKeyboard(
+                arabicDigits: _arabicDigits,
+                onInsert: _insertSmart,
+                onBackspace: _backspaceSmart,
+              );
   }
 
   @override

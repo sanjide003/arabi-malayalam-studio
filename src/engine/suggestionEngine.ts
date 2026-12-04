@@ -9,7 +9,7 @@ export interface WordSuggestion {
   isLiveWord?: boolean;
 }
 
-export type StudioTab = 'manglish' | 'malayalam' | 'keyboard' | 'draw';
+export type StudioTab = 'manglish' | 'malayalam' | 'keyboard';
 
 export const LEXICON: ReadonlyArray<[string, string, string]> = [
   ['assalamu', 'അസ്സലാമു', 'الس\u0651\u064Eلَامُ'],

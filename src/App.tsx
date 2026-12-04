@@ -11,7 +11,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ArabiKeyboard } from './components/ArabiKeyboard';
-import { HandwritingPad } from './components/HandwritingPad';
 import { SettingsModal } from './components/SettingsModal';
 import {
   malayalamToArabi,
@@ -25,8 +24,9 @@ import {
   type WordSuggestion,
 } from './engine/suggestionEngine';
 import {
+  APP_SHARE_URL,
   CURRENT_APP_VERSION,
-  APP_REPO,
+  DIRECT_APK_DOWNLOAD_URL,
   fetchApkReleaseStatus,
   type ApkReleaseInfo,
 } from './services/releaseService';
@@ -48,7 +48,6 @@ const TABS: ReadonlyArray<{ id: StudioTab; label: string }> = [
   { id: 'manglish', label: 'Manglish' },
   { id: 'malayalam', label: 'Malayalam' },
   { id: 'keyboard', label: 'Keyboard' },
-  { id: 'draw', label: 'Draw' },
 ];
 
 export function App() {
@@ -75,9 +74,8 @@ export function App() {
   const [apkInfo, setApkInfo] = useState<ApkReleaseInfo>({
     status: 'checking',
     version: CURRENT_APP_VERSION,
-    apkUrl: '',
-    releasesPageUrl: `https://github.com/${APP_REPO}/releases`,
-    releaseNotes: 'Checking latest release status on GitHub...',
+    apkUrl: DIRECT_APK_DOWNLOAD_URL,
+    releaseNotes: 'Checking latest release status...',
   });
 
   const refreshApkStatus = useCallback(() => {
@@ -124,6 +122,84 @@ export function App() {
     },
     [showToast],
   );
+
+  const handleShareApp = useCallback(async () => {
+    const shareData = {
+      title: 'Arabi-Malayalam Studio',
+      text: 'Write Arabi-Malayalam from Manglish, Malayalam, or Keyboard:',
+      url: APP_SHARE_URL,
+    };
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+    await copyText(APP_SHARE_URL, 'App link copied to clipboard');
+  }, [copyText]);
+
+  const scrollOutputToCaret = useCallback((caret: number, nextText: string) => {
+    requestAnimationFrame(() => {
+      const el = outputRef.current;
+      if (!el) return;
+      const clampedCaret = Math.max(0, Math.min(caret, nextText.length));
+      if (clampedCaret >= nextText.length) {
+        el.scrollTop = el.scrollHeight;
+        return;
+      }
+
+      const style = window.getComputedStyle(el);
+      const mirror = document.createElement('div');
+      mirror.style.position = 'fixed';
+      mirror.style.visibility = 'hidden';
+      mirror.style.pointerEvents = 'none';
+      mirror.style.top = '-9999px';
+      mirror.style.left = '-9999px';
+      mirror.style.boxSizing = style.boxSizing;
+      mirror.style.width = `${el.clientWidth}px`;
+      mirror.style.padding = style.padding;
+      mirror.style.border = style.border;
+      mirror.style.fontFamily = style.fontFamily;
+      mirror.style.fontSize = style.fontSize;
+      mirror.style.fontWeight = style.fontWeight;
+      mirror.style.lineHeight = style.lineHeight;
+      mirror.style.letterSpacing = style.letterSpacing;
+      mirror.style.direction = 'rtl';
+      mirror.style.textAlign = 'right';
+      mirror.style.whiteSpace = 'pre-wrap';
+      mirror.style.wordBreak = 'break-word';
+      mirror.style.overflowWrap = 'break-word';
+
+      mirror.appendChild(document.createTextNode(nextText.slice(0, clampedCaret)));
+      const marker = document.createElement('span');
+      marker.textContent = '\u200b';
+      mirror.appendChild(marker);
+      document.body.appendChild(mirror);
+
+      const markerTop = marker.offsetTop;
+      const markerHeight = marker.offsetHeight || OUTPUT_FONT_SIZE * 1.6;
+      document.body.removeChild(mirror);
+
+      const paddingTop = parseFloat(style.paddingTop) || 6;
+      const paddingBottom = parseFloat(style.paddingBottom) || 6;
+      const caretTop = markerTop;
+      const caretBottom = markerTop + markerHeight;
+
+      if (caretTop < el.scrollTop + paddingTop) {
+        el.scrollTop = Math.max(0, caretTop - paddingTop);
+      } else if (caretBottom > el.scrollTop + el.clientHeight - paddingBottom) {
+        el.scrollTop = Math.max(0, caretBottom - el.clientHeight + paddingBottom);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    scrollOutputToCaret(caretPos, arabiText);
+  }, [arabiText, caretPos, scrollOutputToCaret]);
 
   const syncCaretFromOutput = () => {
     const el = outputRef.current;
@@ -348,26 +424,16 @@ export function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {apkInfo.status === 'available' && apkInfo.apkUrl ? (
-              <a
-                href={apkInfo.apkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-bold text-stone-950 transition hover:bg-amber-300 whitespace-nowrap"
-              >
-                <Download className="h-3.5 w-3.5" />
-                APK v{apkInfo.version}
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-bold text-stone-950 transition hover:bg-amber-300 whitespace-nowrap"
-              >
-                <Download className="h-3.5 w-3.5" />
-                APK
-              </button>
-            )}
+            <a
+              href={apkInfo.apkUrl || DIRECT_APK_DOWNLOAD_URL}
+              download="arabi-malayalam-studio.apk"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-bold text-stone-950 transition hover:bg-amber-300 whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {apkInfo.status === 'available' ? `APK v${apkInfo.version}` : 'APK'}
+            </a>
 
             <button
               type="button"
@@ -421,11 +487,7 @@ export function App() {
                 ref={outputRef}
                 dir="rtl"
                 rows={2}
-                inputMode={
-                  activeTab === 'keyboard' || activeTab === 'draw'
-                    ? 'none'
-                    : 'text'
-                }
+                inputMode={activeTab === 'keyboard' ? 'none' : 'text'}
                 value={arabiText}
                 onChange={(e) => {
                   const nextVal = e.target.value;
@@ -546,7 +608,7 @@ export function App() {
           <div className="flex flex-col gap-3 lg:col-span-7">
             <nav
               aria-label="Input mode"
-              className="grid grid-cols-4 gap-1 rounded-2xl border border-stone-200 bg-white p-1 shadow-xs"
+              className="grid grid-cols-3 gap-1 rounded-2xl border border-stone-200 bg-white p-1 shadow-xs"
             >
               {TABS.map((tab) => (
                 <button
@@ -653,13 +715,6 @@ export function App() {
                 onBackspace={handleBackspaceSmart}
               />
             )}
-
-            {activeTab === 'draw' && (
-              <HandwritingPad
-                onInsert={handleInsertSmart}
-                onBackspace={handleBackspaceSmart}
-              />
-            )}
           </div>
         </div>
       </main>
@@ -668,6 +723,7 @@ export function App() {
         open={settingsOpen}
         apkInfo={apkInfo}
         onRefreshApk={refreshApkStatus}
+        onShareApp={handleShareApp}
         onClose={() => setSettingsOpen(false)}
       />
 

@@ -1,5 +1,5 @@
 name: arabi_malayalam_studio
-description: Arabi-Malayalam Studio for Malayalam & Manglish conversion, smart keyboard, handwriting, live suggestions, and GitHub APK releases.
+description: Arabi-Malayalam Studio for Malayalam & Manglish conversion, smart keyboard, live suggestions, and GitHub APK releases.
 publish_to: 'none'
 version: 2.1.0+1
 
@@ -13,6 +13,7 @@ dependencies:
   http: ^1.2.2
   path_provider: ^2.1.4
   open_filex: ^4.5.0
+  share_plus: ^10.0.0
 
 dev_dependencies:
   flutter_test:
