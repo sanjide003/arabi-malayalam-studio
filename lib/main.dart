@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'engine/arabi_malayalam_engine.dart';
 import 'engine/manglish_engine.dart';
+import 'engine/suggestion_engine.dart';
 import 'widgets/arabi_keyboard.dart';
 import 'widgets/handwriting_pad.dart';
 
@@ -44,17 +45,17 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final TextEditingController _malayalamController = TextEditingController();
 
   int _tabIndex = 0; // 0: Manglish, 1: Malayalam, 2: Keyboard, 3: Handwriting
-  double _outputFontSize = 32;
+  double _outputFontSize = 30;
   bool _useFa = false;
   bool _arabicDigits = true;
   bool _showGuide = false;
   String _mlPreview = '';
+  List<WordSuggestion> _suggestions = [];
 
   @override
   void initState() {
     super.initState();
-    _manglishController.text = 'arabimalayalam';
-    _syncFromManglish();
+    _refreshSuggestions();
   }
 
   @override
@@ -63,6 +64,17 @@ class _StudioHomePageState extends State<StudioHomePage> {
     _manglishController.dispose();
     _malayalamController.dispose();
     super.dispose();
+  }
+
+  void _refreshSuggestions() {
+    _suggestions = SuggestionEngine.getSuggestions(
+      arabiText: _arabiController.text,
+      manglishText: _manglishController.text,
+      malayalamText: _malayalamController.text,
+      activeTab: _tabIndex,
+      useFa: _useFa,
+      arabicDigits: _arabicDigits,
+    );
   }
 
   void _syncFromManglish() {
@@ -75,6 +87,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     setState(() {
       _mlPreview = ml;
       _arabiController.text = arabi;
+      _refreshSuggestions();
     });
   }
 
@@ -86,7 +99,56 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
     setState(() {
       _arabiController.text = arabi;
+      _refreshSuggestions();
     });
+  }
+
+  void _applySuggestion(WordSuggestion sug) {
+    if (_tabIndex == 0) {
+      final cur = _manglishController.text;
+      String next;
+      if (sug.isContinuation || cur.isEmpty || cur.endsWith(' ') || cur.endsWith('\n')) {
+        next = '${cur.trimRight()}${cur.trimRight().isEmpty ? '' : ' '}${sug.manglish} ';
+      } else {
+        final idx = cur.lastIndexOf(RegExp(r'\s'));
+        next = idx == -1 ? '${sug.manglish} ' : '${cur.substring(0, idx + 1)}${sug.manglish} ';
+      }
+      _manglishController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+      _syncFromManglish();
+    } else if (_tabIndex == 1) {
+      final cur = _malayalamController.text;
+      String next;
+      if (sug.isContinuation || cur.isEmpty || cur.endsWith(' ') || cur.endsWith('\n')) {
+        next = '${cur.trimRight()}${cur.trimRight().isEmpty ? '' : ' '}${sug.malayalam} ';
+      } else {
+        final idx = cur.lastIndexOf(RegExp(r'\s'));
+        next = idx == -1 ? '${sug.malayalam} ' : '${cur.substring(0, idx + 1)}${sug.malayalam} ';
+      }
+      _malayalamController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+      _syncFromMalayalam();
+    } else {
+      final cur = _arabiController.text;
+      String next;
+      if (sug.isContinuation || cur.isEmpty || cur.endsWith(' ') || cur.endsWith('\n')) {
+        next = '${cur.trimRight()}${cur.trimRight().isEmpty ? '' : ' '}${sug.arabi} ';
+      } else {
+        final idx = cur.lastIndexOf(RegExp(r'\s'));
+        next = idx == -1 ? '${sug.arabi} ' : '${cur.substring(0, idx + 1)}${sug.arabi} ';
+      }
+      setState(() {
+        _arabiController.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+        _refreshSuggestions();
+      });
+    }
   }
 
   void _insertSmart(String text) {
@@ -102,6 +164,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         text: updated,
         selection: TextSelection.collapsed(offset: pos),
       );
+      _refreshSuggestions();
     });
   }
 
@@ -127,6 +190,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         text: updated,
         selection: TextSelection.collapsed(offset: pos),
       );
+      _refreshSuggestions();
     });
   }
 
@@ -142,7 +206,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
   void _showSnack(String msg) {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(seconds: 2)),
+      SnackBar(
+        content: Text(msg),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
     );
   }
 
@@ -152,24 +220,41 @@ class _StudioHomePageState extends State<StudioHomePage> {
       builder: (ctx) {
         bool localFa = _useFa;
         bool localDigits = _arabicDigits;
+        double localSize = _outputFontSize;
         return StatefulBuilder(
           builder: (ctx, setLocal) => AlertDialog(
-            title: const Text('Converter Settings'),
+            title: const Text('Settings'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Use Arabic ف for Pha (ഫ)'),
-                  subtitle: const Text('Off = traditional Arabi-Malayalam پھ'),
+                  subtitle: const Text('Off uses traditional پھ'),
                   value: localFa,
                   onChanged: (v) => setLocal(() => localFa = v),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Use Arabic-Indic Digits (٠-٩)'),
+                  title: const Text('Arabic-Indic Digits (٠-٩)'),
                   value: localDigits,
                   onChanged: (v) => setLocal(() => localDigits = v),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Text('Font Size', style: TextStyle(fontSize: 13)),
+                    Expanded(
+                      child: Slider(
+                        value: localSize,
+                        min: 22,
+                        max: 48,
+                        activeColor: const Color(0xFF064E3B),
+                        onChanged: (v) => setLocal(() => localSize = v),
+                      ),
+                    ),
+                    Text('${localSize.round()}', style: const TextStyle(fontSize: 12)),
+                  ],
                 ),
               ],
             ),
@@ -179,16 +264,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
                 child: const Text('Cancel'),
               ),
               FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF064E3B)),
                 onPressed: () {
                   setState(() {
                     _useFa = localFa;
                     _arabicDigits = localDigits;
+                    _outputFontSize = localSize;
                   });
                   if (_tabIndex == 0) _syncFromManglish();
                   if (_tabIndex == 1) _syncFromMalayalam();
                   Navigator.pop(ctx);
                 },
-                child: const Text('Apply'),
+                child: const Text('Save'),
               ),
             ],
           ),
@@ -197,364 +284,320 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
-  void _openTestSuiteDialog() {
-    final results = ArabiMalayalamEngine.unitTestCases.map((tc) {
-      final actual = ArabiMalayalamEngine.malayalamToArabi(tc.$1);
-      return (tc.$1, actual, actual == tc.$2);
-    }).toList();
-    final passed = results.where((r) => r.$3).length;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Accuracy Check ($passed/${results.length} Passed)'),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 380,
-          child: ListView.separated(
-            itemCount: results.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (_, idx) {
-              final item = results[idx];
-              return ListTile(
-                dense: true,
-                leading: Icon(
-                  item.$3 ? Icons.check_circle : Icons.error,
-                  color: item.$3 ? const Color(0xFF047857) : Colors.red,
-                ),
-                title: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: Text(
-                  item.$2,
-                  textDirection: TextDirection.rtl,
-                  style: GoogleFonts.notoNaskhArabic(fontSize: 22),
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: const Color(0xFF064E3B),
         foregroundColor: Colors.white,
+        elevation: 0,
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Arabi-Malayalam Studio', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            Text('Manglish • Malayalam • Keyboard • Handwriting', style: TextStyle(fontSize: 11, color: Color(0xFFA7F3D0))),
+            Text('Manglish • Malayalam • Keyboard • Draw', style: TextStyle(fontSize: 11, color: Color(0xFFA7F3D0))),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Run Accuracy Tests',
-            icon: const Icon(Icons.verified_outlined),
-            onPressed: _openTestSuiteDialog,
-          ),
-          IconButton(
             tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.tune_rounded),
             onPressed: _openSettingsDialog,
           ),
         ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            // Persistent Live Arabi-Malayalam Output Card
-            Card(
-              elevation: 0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: Color(0xFFE7E5E4)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Text(
-                              'Arabi-Malayalam Output',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF44403C)),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE7E5E4),
-                                borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Compact Live Arabi-Malayalam Output Card
+              Card(
+                elevation: 0,
+                color: Colors.white,
+                margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFFE7E5E4)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Arabi-Malayalam',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF064E3B)),
+                          ),
+                          Row(
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () => _copyText(_arabiController.text, 'Copied to clipboard'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF064E3B),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  minimumSize: const Size(0, 30),
+                                ),
+                                icon: const Icon(Icons.copy_rounded, size: 14),
+                                label: const Text('Copy', style: TextStyle(fontSize: 12)),
                               ),
-                              child: Text(
-                                '${_arabiController.text.length}',
-                                style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                              const SizedBox(width: 6),
+                              OutlinedButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _arabiController.clear();
+                                    _manglishController.clear();
+                                    _malayalamController.clear();
+                                    _mlPreview = '';
+                                    _refreshSuggestions();
+                                  });
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  minimumSize: const Size(0, 30),
+                                ),
+                                child: const Text('Clear', style: TextStyle(fontSize: 12)),
                               ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            FilledButton(
-                              onPressed: () => _copyText(_arabiController.text, 'Copied Arabi-Malayalam text'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF064E3B),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                minimumSize: const Size(0, 32),
-                              ),
-                              child: const Text('Copy', style: TextStyle(fontSize: 12)),
-                            ),
-                            const SizedBox(width: 6),
-                            OutlinedButton(
-                              onPressed: () {
-                                setState(() {
-                                  _arabiController.clear();
-                                  _manglishController.clear();
-                                  _malayalamController.clear();
-                                  _mlPreview = '';
-                                });
-                              },
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                minimumSize: const Size(0, 32),
-                              ),
-                              child: const Text('Clear', style: TextStyle(fontSize: 12)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _arabiController,
-                      textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.right,
-                      maxLines: 3,
-                      minLines: 2,
-                      onChanged: (_) => setState(() {}),
-                      style: GoogleFonts.notoNaskhArabic(
-                        fontSize: _outputFontSize,
-                        height: 1.9,
-                        color: const Color(0xFF1C1917),
+                            ],
+                          ),
+                        ],
                       ),
-                      decoration: InputDecoration(
-                        hintText: 'Arabi-Malayalam output appears here...',
-                        hintTextDirection: TextDirection.ltr,
-                        filled: true,
-                        fillColor: const Color(0xFFF0FDF4),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _arabiController,
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.right,
+                        maxLines: 2,
+                        minLines: 2,
+                        onChanged: (_) => setState(_refreshSuggestions),
+                        style: GoogleFonts.notoNaskhArabic(
+                          fontSize: _outputFontSize,
+                          height: 1.75,
+                          color: const Color(0xFF1C1917),
                         ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        const Text('Size', style: TextStyle(fontSize: 11, color: Color(0xFF78716C))),
-                        Expanded(
-                          child: Slider(
-                            value: _outputFontSize,
-                            min: 22,
-                            max: 52,
-                            activeColor: const Color(0xFF064E3B),
-                            onChanged: (v) => setState(() => _outputFontSize = v),
+                        decoration: InputDecoration(
+                          hintText: 'Arabi-Malayalam output appears here...',
+                          hintTextDirection: TextDirection.ltr,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          filled: true,
+                          fillColor: const Color(0xFFF0FDF4),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
                           ),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
+              const SizedBox(height: 8),
 
-            // Mode Tabs
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Manglish', style: TextStyle(fontSize: 12))),
-                ButtonSegment(value: 1, label: Text('Malayalam', style: TextStyle(fontSize: 12))),
-                ButtonSegment(value: 2, label: Text('Keyboard', style: TextStyle(fontSize: 12))),
-                ButtonSegment(value: 3, label: Text('Draw', style: TextStyle(fontSize: 12))),
-              ],
-              selected: {_tabIndex},
-              onSelectionChanged: (v) => setState(() => _tabIndex = v.first),
-            ),
-            const SizedBox(height: 10),
+              // UNIVERSAL LIVE WORD CONTINUITY & AUTOCOMPLETE BAR (Active in ALL 4 Modes!)
+              SizedBox(
+                height: 40,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _suggestions.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 6),
+                  itemBuilder: (_, idx) {
+                    final sug = _suggestions[idx];
+                    return ActionChip(
+                      backgroundColor: sug.isContinuation ? const Color(0xFFECFDF5) : Colors.white,
+                      side: BorderSide(
+                        color: sug.isContinuation ? const Color(0xFF6EE7B7) : const Color(0xFFD6D3D1),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            sug.arabi,
+                            textDirection: TextDirection.rtl,
+                            style: GoogleFonts.notoNaskhArabic(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF064E3B),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            sug.manglish,
+                            style: const TextStyle(fontSize: 10, color: Color(0xFF78716C)),
+                          ),
+                        ],
+                      ),
+                      onPressed: () => _applySuggestion(sug),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
 
-            if (_tabIndex == 0) _buildManglishPanel(),
-            if (_tabIndex == 1) _buildMalayalamPanel(),
-            if (_tabIndex == 2)
-              ArabiKeyboard(onInsert: _insertSmart, onBackspace: _backspaceSmart),
-            if (_tabIndex == 3) HandwritingPad(onInsert: _insertSmart),
-          ],
+              // Mode Selector
+              SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Manglish', style: TextStyle(fontSize: 12))),
+                  ButtonSegment(value: 1, label: Text('Malayalam', style: TextStyle(fontSize: 12))),
+                  ButtonSegment(value: 2, label: Text('Keyboard', style: TextStyle(fontSize: 12))),
+                  ButtonSegment(value: 3, label: Text('Draw', style: TextStyle(fontSize: 12))),
+                ],
+                selected: {_tabIndex},
+                onSelectionChanged: (v) {
+                  setState(() {
+                    _tabIndex = v.first;
+                    _refreshSuggestions();
+                  });
+                },
+              ),
+              const SizedBox(height: 8),
+
+              // Active Input Panel (Expanded — so Handwriting Canvas NEVER scrolls!)
+              Expanded(
+                child: _tabIndex == 0
+                    ? _buildManglishPanel()
+                    : _tabIndex == 1
+                        ? _buildMalayalamPanel()
+                        : _tabIndex == 2
+                            ? ArabiKeyboard(onInsert: _insertSmart, onBackspace: _backspaceSmart)
+                            : HandwritingPad(onInsert: _insertSmart, onBackspace: _backspaceSmart),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildManglishPanel() {
-    const samples = ['malayalam', 'keralam', 'ente palli', 'dukkham', 'bhakthi', 'buddhi', 'koottukaar'];
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE7E5E4)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Type in Manglish', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                TextButton(
-                  onPressed: () => setState(() => _showGuide = !_showGuide),
-                  child: Text(_showGuide ? 'Hide Guide' : 'Manglish Guide'),
-                ),
-              ],
-            ),
-            TextField(
-              controller: _manglishController,
-              maxLines: 3,
-              minLines: 2,
-              onChanged: (_) => _syncFromManglish(),
-              decoration: InputDecoration(
-                hintText: 'e.g. malayalam, keralam, ente, palli, bhakthi, phalam',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFDE68A)),
-              ),
-              child: Row(
+    return SingleChildScrollView(
+      child: Card(
+        elevation: 0,
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE7E5E4)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('MALAYALAM PREVIEW', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF92400E))),
-                        const SizedBox(height: 2),
-                        Text(_mlPreview, style: const TextStyle(fontSize: 16)),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.copy, size: 18, color: Color(0xFF92400E)),
-                    onPressed: () => _copyText(_mlPreview, 'Copied Malayalam preview'),
+                  const Text('Type in Manglish', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                  TextButton(
+                    onPressed: () => setState(() => _showGuide = !_showGuide),
+                    child: Text(_showGuide ? 'Hide Guide' : 'Typing Guide'),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: samples.map((w) {
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ActionChip(
-                      label: Text(w, style: const TextStyle(fontSize: 12)),
-                      onPressed: () {
-                        _manglishController.text = w;
-                        _syncFromManglish();
-                      },
-                    ),
-                  );
-                }).toList(),
+              TextField(
+                controller: _manglishController,
+                maxLines: 3,
+                minLines: 2,
+                onChanged: (_) => _syncFromManglish(),
+                decoration: InputDecoration(
+                  hintText: 'Type Manglish... e.g. assalamu alaikum, ente naadu',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
               ),
-            ),
-            if (_showGuide) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFAFAF9),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE7E5E4)),
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
-                child: const Text(
-                  'a/aa (അ/ആ) • i/ee (ഇ/ഈ) • u/oo (ഉ/ഊ) • e/E (എ/ഏ) • o/O (ഒ/ഓ)\n'
-                  'kh/gh/chh (ഖ/ഘ/ഛ) • T/D/N (ട/ഡ/ണ) • th/dh/bh (ത/ധ/ഭ)\n'
-                  'ng/nj/zh (ങ/ഞ/ഴ) • sh/Sh (ശ/ഷ) • L/R/tt (ള/റ/റ്റ) • nt/ksh (ന്റ/ക്ഷ) • H (ഃ)',
-                  style: TextStyle(fontSize: 11, fontFamily: 'monospace', height: 1.5),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('MALAYALAM PREVIEW', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF92400E))),
+                          const SizedBox(height: 2),
+                          Text(
+                            _mlPreview.isEmpty ? 'Live Malayalam preview' : _mlPreview,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: _mlPreview.isEmpty ? const Color(0xFFA8A29E) : const Color(0xFF1C1917),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF92400E)),
+                      onPressed: () => _copyText(_mlPreview, 'Copied Malayalam preview'),
+                    ),
+                  ],
                 ),
               ),
+              if (_showGuide) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFAFAF9),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE7E5E4)),
+                  ),
+                  child: const Text(
+                    'a/aa (അ/ആ) • i/ee (ഇ/ഈ) • u/oo (ഉ/ഊ) • e/E (എ/ഏ) • o/O (ഒ/ഓ)\n'
+                    'kh/gh/chh (ഖ/ഘ/ഛ) • T/D/N (ട/ഡ/ണ) • th/dh/bh (ത/ധ/ഭ)\n'
+                    'ng/nj/zh (ങ/ഞ/ഴ) • sh/Sh (ശ/ഷ) • L/R/tt (ള/റ/റ്റ) • nt/ksh (ന്റ/ക്ഷ) • H (ഃ)',
+                    style: TextStyle(fontSize: 11, fontFamily: 'monospace', height: 1.5),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildMalayalamPanel() {
-    const samples = ['അറബിമലയാളം', 'ദുഃഖം', 'ഭക്തി', 'ബുദ്ധി', 'ഖാദിം', 'എന്റെ പള്ളി', 'കൂട്ടുകാർ'];
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE7E5E4)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Type or Paste Malayalam', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _malayalamController,
-              maxLines: 4,
-              minLines: 3,
-              onChanged: (_) => _syncFromMalayalam(),
-              decoration: InputDecoration(
-                hintText: 'Type Malayalam text here...',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+    return SingleChildScrollView(
+      child: Card(
+        elevation: 0,
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE7E5E4)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Type or Paste Malayalam', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _malayalamController,
+                maxLines: 5,
+                minLines: 4,
+                onChanged: (_) => _syncFromMalayalam(),
+                decoration: InputDecoration(
+                  hintText: 'Type or paste Malayalam text here...',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: samples.map((w) {
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ActionChip(
-                      label: Text(w, style: const TextStyle(fontSize: 12)),
-                      onPressed: () {
-                        _malayalamController.text = w;
-                        _syncFromMalayalam();
-                      },
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

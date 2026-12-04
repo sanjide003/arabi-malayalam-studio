@@ -102,196 +102,201 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
   @override
   Widget build(BuildContext context) {
     final rows = _layer == 1 ? _layer1 : _layer2;
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE7E5E4)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  _layer == 1
-                      ? 'Arabi-Malayalam Keyboard (Smart Harakat)'
-                      : 'Original Arabic Letters & Numerals',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF44403C),
+    return SingleChildScrollView(
+      child: Card(
+        elevation: 0,
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE7E5E4)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _layer == 1 ? 'Arabi-Malayalam Keys' : 'Arabic Letters & Numerals',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF44403C),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      FilledButton.tonal(
+                        onPressed: () => setState(() => _layer = _layer == 1 ? 2 : 1),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFFEF3C7),
+                          foregroundColor: const Color(0xFF78350F),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          minimumSize: const Size(0, 30),
+                        ),
+                        child: Text(
+                          _layer == 1 ? 'Arabic / 123' : 'Arabi-ML',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      FilledButton.tonal(
+                        onPressed: widget.onBackspace,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFFEE2E2),
+                          foregroundColor: const Color(0xFF991B1B),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          minimumSize: const Size(0, 30),
+                        ),
+                        child: const Icon(Icons.backspace_outlined, size: 16),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: SizedBox(
+                  height: 46,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _diacritics.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 4),
+                    itemBuilder: (_, idx) {
+                      final d = _diacritics[idx];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => widget.onInsert(d.char),
+                        child: Container(
+                          width: 46,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                d.label,
+                                style: GoogleFonts.notoNaskhArabic(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF78350F),
+                                  height: 1.15,
+                                ),
+                              ),
+                              Text(
+                                d.hint,
+                                style: const TextStyle(fontSize: 9, color: Color(0xFFB45309)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-                Row(
-                  children: [
-                    FilledButton.tonal(
-                      onPressed: () => setState(() => _layer = _layer == 1 ? 2 : 1),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFFEF3C7),
-                        foregroundColor: const Color(0xFF78350F),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        minimumSize: const Size(0, 30),
-                      ),
-                      child: Text(
-                        _layer == 1 ? 'Arabic / 123' : 'Arabi-ML',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    FilledButton.tonal(
-                      onPressed: widget.onBackspace,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFFEE2E2),
-                        foregroundColor: const Color(0xFF991B1B),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        minimumSize: const Size(0, 30),
-                      ),
-                      child: const Icon(Icons.backspace_outlined, size: 16),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Directionality(
-              textDirection: TextDirection.rtl,
-              child: Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: _diacritics.map((d) {
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => widget.onInsert(d.char),
-                    child: Container(
-                      width: 50,
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            d.label,
-                            style: GoogleFonts.notoNaskhArabic(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF78350F),
-                              height: 1.2,
-                            ),
-                          ),
-                          Text(
-                            d.hint,
-                            style: const TextStyle(fontSize: 9, color: Color(0xFFB45309)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(),
               ),
-            ),
-            const SizedBox(height: 8),
-            Directionality(
-              textDirection: TextDirection.rtl,
-              child: Column(
-                children: rows.map((row) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Row(
-                      children: row.map((k) {
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () => widget.onInsert(k.char),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFAFAF9),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFE7E5E4)),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      k.label,
-                                      style: GoogleFonts.notoNaskhArabic(
-                                        fontSize: 22,
-                                        color: const Color(0xFF1C1917),
-                                        height: 1.25,
+              const SizedBox(height: 8),
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
+                  children: rows.map((row) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Row(
+                        children: row.map((k) {
+                          return Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => widget.onInsert(k.char),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFAFAF9),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFFE7E5E4)),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        k.label,
+                                        style: GoogleFonts.notoNaskhArabic(
+                                          fontSize: 22,
+                                          color: const Color(0xFF1C1917),
+                                          height: 1.25,
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      k.hint,
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        color: Color(0xFF78716C),
+                                      Text(
+                                        k.hint,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: Color(0xFF78716C),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  );
-                }).toList(),
+                          );
+                        }).toList(),
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: OutlinedButton(
-                    onPressed: () => widget.onInsert('،'),
-                    child: Text('،', style: GoogleFonts.notoNaskhArabic(fontSize: 18)),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  flex: 5,
-                  child: FilledButton.tonal(
-                    onPressed: () => widget.onInsert(' '),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFECFDF5),
-                      foregroundColor: const Color(0xFF064E3B),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: OutlinedButton(
+                      onPressed: () => widget.onInsert('،'),
+                      child: Text('،', style: GoogleFonts.notoNaskhArabic(fontSize: 18)),
                     ),
-                    child: const Text('Space'),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  flex: 2,
-                  child: OutlinedButton(
-                    onPressed: () => widget.onInsert('؟'),
-                    child: Text('؟', style: GoogleFonts.notoNaskhArabic(fontSize: 18)),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    onPressed: () => widget.onInsert('\n'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF064E3B),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    flex: 5,
+                    child: FilledButton.tonal(
+                      onPressed: () => widget.onInsert(' '),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFECFDF5),
+                        foregroundColor: const Color(0xFF064E3B),
+                      ),
+                      child: const Text('Space'),
                     ),
-                    child: const Icon(Icons.keyboard_return, size: 18),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 6),
+                  Expanded(
+                    flex: 2,
+                    child: OutlinedButton(
+                      onPressed: () => widget.onInsert('؟'),
+                      child: Text('؟', style: GoogleFonts.notoNaskhArabic(fontSize: 18)),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: () => widget.onInsert('\n'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF064E3B),
+                      ),
+                      child: const Icon(Icons.keyboard_return, size: 18),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

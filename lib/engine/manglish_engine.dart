@@ -31,6 +31,10 @@ class ManglishEngine {
     'alhamdulillah': 'അൽഹംദുലില്ലാഹ്',
     'mashallah': 'മാഷാ അല്ലാഹ്',
     'inshallah': 'ഇൻഷാ അല്ലാഹ്',
+    'sukham': 'സുഖം',
+    'nanni': 'നന്ദി',
+    'vidyalayam': 'വിദ്യാലയം',
+    'pusthakam': 'പുസ്തകം',
   };
 
   static const List<(String, String)> _consonants = [

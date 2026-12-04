@@ -121,7 +121,6 @@ class ArabiMalayalamEngine {
     };
   }
 
-  /// Attaches shadda and diacritic strictly to the primary base consonant BEFORE ھ.
   static String _emitConsonant(
       String base, bool aspirated, bool hasShadda, _VowelParts vowel) {
     final buf = StringBuffer(base);
@@ -169,7 +168,6 @@ class ArabiMalayalamEngine {
     while (i < n) {
       final ch = text[i];
 
-      // Special Conjunct 1: റ്റ (റ + ് + റ)
       if (ch == '\u0D31' &&
           i + 2 < n &&
           text[i + 1] == '\u0D4D' &&
@@ -180,7 +178,6 @@ class ArabiMalayalamEngine {
         continue;
       }
 
-      // Special Conjunct 2: ന്റ (ന/ൻ + ് + റ)
       if ((ch == '\u0D28' || ch == '\u0D7B') &&
           i + 2 < n &&
           text[i + 1] == '\u0D4D' &&
@@ -192,7 +189,6 @@ class ArabiMalayalamEngine {
         continue;
       }
 
-      // Special Conjunct 3: ക്ഷ (ക + ് + ഷ)
       if (ch == '\u0D15' &&
           i + 2 < n &&
           text[i + 1] == '\u0D4D' &&
@@ -204,7 +200,6 @@ class ArabiMalayalamEngine {
         continue;
       }
 
-      // Gemination / Shadda: C1 (non-aspirated) + ് + C2 with same base
       final c1 = consMap[ch];
       if (c1 != null && !c1.aspirated && i + 2 < n && text[i + 1] == '\u0D4D') {
         final c2 = consMap[text[i + 2]];
@@ -216,7 +211,6 @@ class ArabiMalayalamEngine {
         }
       }
 
-      // General Consonant
       if (c1 != null) {
         final (v, nextIdx) = consumeVowelAfter(i + 1);
         out.write(_emitConsonant(c1.base, c1.aspirated, false, v));
@@ -224,7 +218,6 @@ class ArabiMalayalamEngine {
         continue;
       }
 
-      // Independent Vowels
       final indep = _indepVowels[ch];
       if (indep != null) {
         out.write(indep);
@@ -232,7 +225,6 @@ class ArabiMalayalamEngine {
         continue;
       }
 
-      // Chillus
       final chillu = _chillus[ch];
       if (chillu != null) {
         out.write(chillu);
@@ -240,7 +232,6 @@ class ArabiMalayalamEngine {
         continue;
       }
 
-      // Anusvara & Visarga
       if (ch == '\u0D02') {
         out.write('\u0645\u0652');
         i++;
@@ -252,7 +243,6 @@ class ArabiMalayalamEngine {
         continue;
       }
 
-      // Digits
       if (arabicDigits) {
         final code = ch.codeUnitAt(0);
         if (code >= 48 && code <= 57) {
@@ -285,7 +275,6 @@ class ArabiMalayalamEngine {
     return out.toString();
   }
 
-  /// Smart keyboard insertion: places diacritics onto base consonant BEFORE ھ.
   static (String, int) smartInsert(String current, int start, int end, String insert) {
     final safeStart = start < 0 ? current.length : start.clamp(0, current.length);
     final safeEnd = end < 0 ? current.length : end.clamp(safeStart, current.length);
@@ -314,21 +303,4 @@ class ArabiMalayalamEngine {
     final updated = before + insert + after;
     return (updated, safeStart + insert.length);
   }
-
-  static const List<(String, String)> unitTestCases = [
-    ('മലയാളം', 'مَلَيَاضَمْ'),
-    ('അറബിമലയാളം', 'اَرَبِمَلَيَاضَمْ'),
-    ('അമ്മ', 'اَم\u0651\u064E'),
-    ('പള്ളി', 'پَض\u0651\u0650'),
-    ('കേരളം', 'کٚيْڔَضَمْ'),
-    ('എന്റെ', 'اٚنْڔٚ'),
-    ('അക്ഷരം', 'اَکْۺَڔَمْ'),
-    ('വീട്', 'وِيْڊْ'),
-    ('ദുഃഖം', 'دُهْکَھمْ'),
-    ('ഭക്തി', 'بَھکْتِ'),
-    ('ഫലം', 'پَھلَمْ'),
-    ('ഖാദിം', 'کَھادِمْ'),
-    ('ബുദ്ധി', 'بُد\u0651\u0650ھ'),
-    ('കൂട്ടുകാർ', 'کُوْڊ\u0651\u064Fکَاڔْ'),
-  ];
 }

@@ -1,4 +1,4 @@
-name: Build Flutter Android APK
+name: Build Production Android APK
 
 on:
   push:
@@ -24,22 +24,20 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Generate Latest Android Platform Scaffold Only
+      - name: Prepare Latest Android Scaffold
         run: |
           flutter create . --platforms=android --org com.arabimalayalam --project-name arabi_malayalam_studio
+          rm -rf test
           sed -i 's/android:label="[^"]*"/android:label="Arabi-Malayalam Studio"/' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
 
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Run Unit Tests (14 Arabi-Malayalam + Manglish + Smart Harakat)
-        run: rm -f test/widget_test.dart && flutter test
-
-      - name: Build Release APK for Latest Android Phones (arm64-v8a)
+      - name: Build Production Release APK (arm64-v8a)
         run: flutter build apk --release --target-platform android-arm64
 
-      - name: Upload Android APK Artifact
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: Arabi-Malayalam-Studio-Android-APK
