@@ -581,6 +581,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
   }
 
   Widget _buildSuggestionsStrip() {
+    if (_suggestions.isEmpty) {
+      return const SizedBox(
+        height: 28,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'No matching dictionary suggestions',
+            style: TextStyle(fontSize: 11, color: Color(0xFF78716C)),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       height: 40,
       child: ListView.separated(
@@ -590,9 +602,17 @@ class _StudioHomePageState extends State<StudioHomePage> {
         itemBuilder: (_, idx) {
           final sug = _suggestions[idx];
           return ActionChip(
-            backgroundColor: sug.isContinuation ? const Color(0xFFECFDF5) : Colors.white,
+            backgroundColor: sug.isLiveWord
+                ? const Color(0xFFFFFBEB)
+                : sug.isContinuation
+                    ? const Color(0xFFECFDF5)
+                    : Colors.white,
             side: BorderSide(
-              color: sug.isContinuation ? const Color(0xFF6EE7B7) : const Color(0xFFD6D3D1),
+              color: sug.isLiveWord
+                  ? const Color(0xFFFDE68A)
+                  : sug.isContinuation
+                      ? const Color(0xFF6EE7B7)
+                      : const Color(0xFFD6D3D1),
             ),
             visualDensity: VisualDensity.compact,
             label: Row(

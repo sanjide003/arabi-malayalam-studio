@@ -1,15 +1,17 @@
 import { malayalamToArabi, stripDiacritics } from './arabiMalayalamEngine';
+import { manglishToMalayalam } from './manglishEngine';
 
 export interface WordSuggestion {
   arabi: string;
   manglish: string;
   malayalam: string;
   isContinuation: boolean;
+  isLiveWord?: boolean;
 }
 
 export type StudioTab = 'manglish' | 'malayalam' | 'keyboard' | 'draw';
 
-const LEXICON: ReadonlyArray<[string, string, string]> = [
+export const LEXICON: ReadonlyArray<[string, string, string]> = [
   ['assalamu', 'അസ്സലാമു', 'اَس\u0651\u064Eلَامُ'],
   ['alaikum', 'അലൈക്കും', 'عَلَيْکُمْ'],
   ['warahmathullahi', 'വറഹ്മത്തുല്ലാഹി', 'وَرَحْمَةُ اللهِ'],
@@ -25,12 +27,15 @@ const LEXICON: ReadonlyArray<[string, string, string]> = [
   ['nabi', 'നബി', 'نَبِيْ'],
   ['madrasa', 'മദ്രസ', 'مَدْڔَسَ'],
   ['usthad', 'ഉസ്താദ്', 'اُسْتَادْ'],
+  ['ambalam', 'അമ്പലം', 'اَمْپَلَمْ'],
   ['kitab', 'കിതാബ്', 'کِتَابْ'],
   ['dua', 'ദുആ', 'دُعَاءْ'],
   ['namaskaram', 'നമസ്കാരം', 'نَمَسْکَاڔَمْ'],
+  ['salam', 'സലാം', 'سَلَامْ'],
   ['malayalam', 'മലയാളം', 'مَلَيَاضَمْ'],
   ['arabimalayalam', 'അറബിമലയാളം', 'اَرَبِمَلَيَاضَمْ'],
   ['keralam', 'കേരളം', 'کٚيْڔَضَمْ'],
+  ['kerala', 'കേരള', 'کٚيْڔَضَ'],
   ['ente', 'എന്റെ', 'اٚنْڔٚ'],
   ['ninte', 'നിന്റെ', 'نِنْڔٚ'],
   ['avante', 'അവന്റെ', 'اَوَنْڔٚ'],
@@ -42,6 +47,7 @@ const LEXICON: ReadonlyArray<[string, string, string]> = [
   ['palli', 'പള്ളി', 'پَض\u0651\u0650'],
   ['veedu', 'വീട്', 'وِيْڊْ'],
   ['naadu', 'നാട്', 'نَاڊْ'],
+  ['kaadu', 'കാട്', 'کَاڊْ'],
   ['vellam', 'വെള്ളം', 'وٚض\u0651\u064Eمْ'],
   ['mazha', 'മഴ', 'مَژَ'],
   ['kuttikal', 'കുട്ടികൾ', 'کُڊ\u0651\u0650کَضْ'],
@@ -144,11 +150,14 @@ export function getSuggestions(params: {
     arabicDigits,
   } = params;
   const out: WordSuggestion[] = [];
-  const seen = new Set<string>();
+  const seenArabi = new Set<string>();
+  const seenManglish = new Set<string>();
 
   const addSug = (s: WordSuggestion | null) => {
-    if (!s || seen.has(s.arabi)) return;
-    seen.add(s.arabi);
+    if (!s) return;
+    if (seenArabi.has(s.arabi) && seenManglish.has(s.manglish)) return;
+    seenArabi.add(s.arabi);
+    seenManglish.add(s.manglish);
     out.push(s);
   };
 
@@ -159,7 +168,7 @@ export function getSuggestions(params: {
         ? malayalamText
         : arabiText;
 
-  if (!activeRaw) {
+  if (!activeRaw.trim()) {
     for (const key of [
       'assalamu',
       'bismillah',
@@ -173,110 +182,154 @@ export function getSuggestions(params: {
     return out;
   }
 
+  // Right after a space or newline: show ONLY genuine contextual continuations
   if (/\s$/.test(activeRaw)) {
     const words = arabiText.trim().split(/\s+/);
     const lastWord = words[words.length - 1] ?? '';
     const directNext = NEXT_WORD_MAP[lastWord];
+    const nextKeys =
+      directNext ??
+      Object.entries(NEXT_WORD_MAP).find(
+        ([k]) => stripDiacritics(k) === stripDiacritics(lastWord),
+      )?.[1];
 
-    if (directNext) {
-      for (const key of directNext) {
+    if (nextKeys) {
+      for (const key of nextKeys) {
+        if (out.length >= 6) break;
         addSug(findByKey(key, true));
       }
-    } else {
-      const strippedLast = stripDiacritics(lastWord);
-      for (const [entryKey, nextKeys] of Object.entries(NEXT_WORD_MAP)) {
-        if (stripDiacritics(entryKey) === strippedLast) {
-          for (const key of nextKeys) {
-            addSug(findByKey(key, true));
-          }
-          break;
-        }
-      }
-    }
-
-    for (const key of [
-      'nalla',
-      'ente',
-      'inshallah',
-      'alhamdulillah',
-      'santhosham',
-      'nanni',
-    ]) {
-      if (out.length >= 7) break;
-      addSug(findByKey(key, true));
     }
     return out;
   }
 
-  if (activeTab === 'manglish' && manglishText) {
-    const token = (manglishText.split(/\s+/).pop() ?? '').toLowerCase();
-    if (token) {
-      for (const [mg, ml] of LEXICON) {
-        if (mg.startsWith(token)) {
-          addSug({
-            arabi: malayalamToArabi(ml, { useFa, arabicDigits }),
-            manglish: mg,
-            malayalam: ml,
-            isContinuation: false,
-          });
-        }
-        if (out.length >= 7) break;
-      }
-    }
-  } else if (activeTab === 'malayalam' && malayalamText) {
-    const token = malayalamText.split(/\s+/).pop() ?? '';
-    if (token) {
-      for (const [mg, ml] of LEXICON) {
-        if (ml.startsWith(token)) {
-          addSug({
-            arabi: malayalamToArabi(ml, { useFa, arabicDigits }),
-            manglish: mg,
-            malayalam: ml,
-            isContinuation: false,
-          });
-        }
-        if (out.length >= 7) break;
-      }
-    }
-  } else {
-    const token = arabiText.split(/\s+/).pop() ?? '';
-    const strippedToken = stripDiacritics(token);
-    if (strippedToken) {
-      for (const [mg, ml, ar] of LEXICON) {
-        if (
-          ar.startsWith(token) ||
-          stripDiacritics(ar).startsWith(strippedToken)
-        ) {
-          addSug({
-            arabi: ar,
-            manglish: mg,
-            malayalam: ml,
-            isContinuation: false,
-          });
-        }
-        if (out.length >= 7) break;
-      }
-    }
-  }
+  // While typing a token: strictly match what the user is typing + live converted word
+  if (activeTab === 'manglish') {
+    const rawToken = manglishText.split(/\s+/).pop() ?? '';
+    const token = rawToken.toLowerCase();
+    if (!token) return out;
 
-  const currentArabiWord = arabiText.trim().split(/\s+/).pop() ?? '';
-  const directNext = NEXT_WORD_MAP[currentArabiWord];
-  const nextKeys =
-    directNext ??
-    Object.entries(NEXT_WORD_MAP).find(
-      ([k]) => stripDiacritics(k) === stripDiacritics(currentArabiWord),
-    )?.[1];
+    // 1. Live transliterated word for exact token if alphabetic
+    if (/^[a-zA-Z]+$/.test(rawToken)) {
+      const liveMl = manglishToMalayalam(rawToken);
+      const liveArabi = malayalamToArabi(liveMl, { useFa, arabicDigits });
+      if (liveArabi) {
+        addSug({
+          arabi: liveArabi,
+          manglish: rawToken,
+          malayalam: liveMl,
+          isContinuation: false,
+          isLiveWord: true,
+        });
+      }
+    }
 
-  if (nextKeys) {
-    for (const key of nextKeys) {
+    // 2. Prefix matches
+    for (const [mg, ml] of LEXICON) {
+      if (mg.startsWith(token)) {
+        addSug({
+          arabi: malayalamToArabi(ml, { useFa, arabicDigits }),
+          manglish: mg,
+          malayalam: ml,
+          isContinuation: false,
+        });
+      }
       if (out.length >= 7) break;
-      addSug(findByKey(key, true));
     }
+
+    // 3. Substring matches if fewer than 5 results
+    if (out.length < 5 && token.length >= 2) {
+      for (const [mg, ml] of LEXICON) {
+        if (!mg.startsWith(token) && mg.includes(token)) {
+          addSug({
+            arabi: malayalamToArabi(ml, { useFa, arabicDigits }),
+            manglish: mg,
+            malayalam: ml,
+            isContinuation: false,
+          });
+        }
+        if (out.length >= 7) break;
+      }
+    }
+    return out;
   }
 
-  if (out.length === 0) {
-    for (const key of ['assalamu', 'ente', 'keralam', 'nalla']) {
-      addSug(findByKey(key, true));
+  if (activeTab === 'malayalam') {
+    const token = malayalamText.split(/\s+/).pop() ?? '';
+    if (!token) return out;
+
+    const liveArabi = malayalamToArabi(token, { useFa, arabicDigits });
+    if (liveArabi) {
+      addSug({
+        arabi: liveArabi,
+        manglish: token,
+        malayalam: token,
+        isContinuation: false,
+        isLiveWord: true,
+      });
+    }
+
+    for (const [mg, ml] of LEXICON) {
+      if (ml.startsWith(token)) {
+        addSug({
+          arabi: malayalamToArabi(ml, { useFa, arabicDigits }),
+          manglish: mg,
+          malayalam: ml,
+          isContinuation: false,
+        });
+      }
+      if (out.length >= 7) break;
+    }
+
+    if (out.length < 5 && token.length >= 2) {
+      for (const [mg, ml] of LEXICON) {
+        if (!ml.startsWith(token) && ml.includes(token)) {
+          addSug({
+            arabi: malayalamToArabi(ml, { useFa, arabicDigits }),
+            manglish: mg,
+            malayalam: ml,
+            isContinuation: false,
+          });
+        }
+        if (out.length >= 7) break;
+      }
+    }
+    return out;
+  }
+
+  // Keyboard or Draw mode: strict Arabi-Malayalam prefix & substring matches only
+  const token = arabiText.split(/\s+/).pop() ?? '';
+  const strippedToken = stripDiacritics(token);
+  if (!strippedToken) return out;
+
+  for (const [mg, ml, ar] of LEXICON) {
+    if (
+      ar.startsWith(token) ||
+      stripDiacritics(ar).startsWith(strippedToken)
+    ) {
+      addSug({
+        arabi: ar,
+        manglish: mg,
+        malayalam: ml,
+        isContinuation: false,
+      });
+    }
+    if (out.length >= 7) break;
+  }
+
+  if (out.length < 5 && strippedToken.length >= 2) {
+    for (const [mg, ml, ar] of LEXICON) {
+      if (
+        !stripDiacritics(ar).startsWith(strippedToken) &&
+        stripDiacritics(ar).includes(strippedToken)
+      ) {
+        addSug({
+          arabi: ar,
+          manglish: mg,
+          malayalam: ml,
+          isContinuation: false,
+        });
+      }
+      if (out.length >= 7) break;
     }
   }
 

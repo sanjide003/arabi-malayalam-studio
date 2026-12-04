@@ -6,8 +6,11 @@ class _KeyItem {
   final String char;
   final String label;
   final String hint;
-  const _KeyItem(this.char, this.label, this.hint);
+  final bool isBackspace;
+  const _KeyItem(this.char, this.label, this.hint, {this.isBackspace = false});
 }
+
+enum _KeyboardLayer { letters, symbols, arabicExtra }
 
 class ArabiKeyboard extends StatefulWidget {
   final ValueChanged<String> onInsert;
@@ -24,7 +27,7 @@ class ArabiKeyboard extends StatefulWidget {
 }
 
 class _ArabiKeyboardState extends State<ArabiKeyboard> {
-  int _layer = 1;
+  _KeyboardLayer _layer = _KeyboardLayer.letters;
 
   static const List<_KeyItem> _diacritics = [
     _KeyItem(ArabiMalayalamEngine.fatha, 'ـَ', 'a'),
@@ -41,67 +44,145 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
     _KeyItem('\u0621', 'ء', 'hamza'),
   ];
 
-  static const List<List<_KeyItem>> _layer1 = [
+  static const List<List<_KeyItem>> _letterRows = [
     [
-      _KeyItem('ک', 'ک', 'ka'), _KeyItem('کھ', 'کھ', 'kha'),
-      _KeyItem('گ', 'گ', 'ga'), _KeyItem('گھ', 'گھ', 'gha'), _KeyItem('غ', 'غ', 'nga'),
+      _KeyItem('ک', 'ک', 'ka'),
+      _KeyItem('کھ', 'کھ', 'kha'),
+      _KeyItem('گ', 'گ', 'ga'),
+      _KeyItem('گھ', 'گھ', 'gha'),
+      _KeyItem('غ', 'غ', 'nga'),
+      _KeyItem('چ', 'چ', 'cha'),
+      _KeyItem('چھ', 'چھ', 'chha'),
+      _KeyItem('ج', 'ج', 'ja'),
+      _KeyItem('جھ', 'جھ', 'jha'),
     ],
     [
-      _KeyItem('چ', 'چ', 'cha'), _KeyItem('چھ', 'چھ', 'chha'),
-      _KeyItem('ج', 'ج', 'ja'), _KeyItem('جھ', 'جھ', 'jha'), _KeyItem('ڿ', 'ڿ', 'nja'),
+      _KeyItem('ڿ', 'ڿ', 'nja'),
+      _KeyItem('ڊ', 'ڊ', 'Ta'),
+      _KeyItem('ڊھ', 'ڊھ', 'Tha'),
+      _KeyItem('ڗ', 'ڗ', 'Da'),
+      _KeyItem('ڗھ', 'ڗھ', 'Dha'),
+      _KeyItem('ڹ', 'ڹ', 'Na'),
+      _KeyItem('ت', 'ت', 'tha'),
+      _KeyItem('تھ', 'تھ', 'thha'),
+      _KeyItem('د', 'د', 'da'),
     ],
     [
-      _KeyItem('ڊ', 'ڊ', 'Ta'), _KeyItem('ڊھ', 'ڊھ', 'Tha'),
-      _KeyItem('ڗ', 'ڗ', 'Da'), _KeyItem('ڗھ', 'ڗھ', 'Dha'), _KeyItem('ڹ', 'ڹ', 'Na'),
+      _KeyItem('دھ', 'دھ', 'dha'),
+      _KeyItem('ن', 'ن', 'na'),
+      _KeyItem('پ', 'پ', 'pa'),
+      _KeyItem('پھ', 'پھ', 'pha'),
+      _KeyItem('ب', 'ب', 'ba'),
+      _KeyItem('بھ', 'بھ', 'bha'),
+      _KeyItem('م', 'م', 'ma'),
+      _KeyItem('ي', 'ي', 'ya'),
+      _KeyItem('ڔ', 'ڔ', 'ra'),
     ],
     [
-      _KeyItem('ت', 'ت', 'tha'), _KeyItem('تھ', 'تھ', 'thha'),
-      _KeyItem('د', 'د', 'da'), _KeyItem('دھ', 'دھ', 'dha'), _KeyItem('ن', 'ن', 'na'),
-    ],
-    [
-      _KeyItem('پ', 'پ', 'pa'), _KeyItem('پھ', 'پھ', 'pha'),
-      _KeyItem('ب', 'ب', 'ba'), _KeyItem('بھ', 'بھ', 'bha'), _KeyItem('م', 'م', 'ma'),
-    ],
-    [
-      _KeyItem('ي', 'ي', 'ya'), _KeyItem('ڔ', 'ڔ', 'ra'),
-      _KeyItem('ل', 'ل', 'la'), _KeyItem('و', 'و', 'va'), _KeyItem('ش', 'ش', 'sha'),
-    ],
-    [
-      _KeyItem('ۺ', 'ۺ', 'Sha'), _KeyItem('س', 'س', 'sa'), _KeyItem('ه', 'ه', 'ha'),
-      _KeyItem('ض', 'ض', 'La'), _KeyItem('ژ', 'ژ', 'zha'), _KeyItem('ر', 'ر', 'Ra'),
+      _KeyItem('ل', 'ل', 'la'),
+      _KeyItem('و', 'و', 'va'),
+      _KeyItem('ش', 'ش', 'sha'),
+      _KeyItem('ۺ', 'ۺ', 'Sha'),
+      _KeyItem('س', 'س', 'sa'),
+      _KeyItem('ه', 'ه', 'ha'),
+      _KeyItem('ض', 'ض', 'La'),
+      _KeyItem('ژ', 'ژ', 'zha'),
+      _KeyItem('ر', 'ر', 'Ra'),
     ],
   ];
 
-  static const List<List<_KeyItem>> _layer2 = [
+  static const List<List<_KeyItem>> _symbolRows = [
     [
-      _KeyItem('ث', 'ث', 'th'), _KeyItem('ح', 'ح', 'H'), _KeyItem('خ', 'خ', 'kh'),
-      _KeyItem('ذ', 'ذ', 'dh'), _KeyItem('ز', 'ز', 'z'), _KeyItem('ص', 'ص', 'S'),
+      _KeyItem('١', '١', '1'),
+      _KeyItem('٢', '٢', '2'),
+      _KeyItem('٣', '٣', '3'),
+      _KeyItem('٤', '٤', '4'),
+      _KeyItem('٥', '٥', '5'),
+      _KeyItem('٦', '٦', '6'),
+      _KeyItem('٧', '٧', '7'),
+      _KeyItem('٨', '٨', '8'),
+      _KeyItem('٩', '٩', '9'),
     ],
     [
-      _KeyItem('ط', 'ط', 'T'), _KeyItem('ظ', 'ظ', 'Z'), _KeyItem('ع', 'ع', 'ain'),
-      _KeyItem('ف', 'ف', 'f'), _KeyItem('ق', 'ق', 'q'), _KeyItem('ك', 'ك', 'k'),
+      _KeyItem('1', '1', '١'),
+      _KeyItem('2', '2', '٢'),
+      _KeyItem('3', '3', '٣'),
+      _KeyItem('4', '4', '٤'),
+      _KeyItem('5', '5', '٥'),
+      _KeyItem('6', '6', '٦'),
+      _KeyItem('7', '7', '٧'),
+      _KeyItem('8', '8', '٨'),
+      _KeyItem('9', '9', '٩'),
     ],
     [
-      _KeyItem('ة', 'ة', 't'), _KeyItem('ى', 'ى', 'a'), _KeyItem('أ', 'أ', 'a'),
-      _KeyItem('إ', 'إ', 'i'), _KeyItem('ؤ', 'ؤ', 'u'), _KeyItem('ئ', 'ئ', 'i'),
+      _KeyItem('٠', '٠', '0'),
+      _KeyItem('0', '0', '٠'),
+      _KeyItem('،', '،', 'ar,'),
+      _KeyItem('؟', '؟', 'ar?'),
+      _KeyItem('؛', '؛', 'ar;'),
+      _KeyItem('!', '!', 'excl'),
+      _KeyItem(':', ':', 'col'),
+      _KeyItem('(', '(', 'op'),
+      _KeyItem(')', ')', 'cl'),
     ],
     [
-      _KeyItem('لا', 'لا', 'laa'), _KeyItem('ً', 'ـً', 'an'), _KeyItem('ٍ', 'ـٍ', 'in'),
-      _KeyItem('ٌ', 'ـٌ', 'un'), _KeyItem('ٰ', 'ـٰ', 'aa'), _KeyItem('ٓ', 'ـٓ', 'mad'),
+      _KeyItem('.', '.', 'dot'),
+      _KeyItem(',', ',', 'com'),
+      _KeyItem('/', '/', 'sl'),
+      _KeyItem('-', '-', 'dsh'),
+      _KeyItem('+', '+', 'pls'),
+      _KeyItem('=', '=', 'eq'),
+      _KeyItem('"', '"', 'qt'),
+      _KeyItem("'", "'", 'ap'),
+      _KeyItem('', '⌫', 'del', isBackspace: true),
+    ],
+  ];
+
+  static const List<List<_KeyItem>> _arabicExtraRows = [
+    [
+      _KeyItem('ث', 'ث', 'th'),
+      _KeyItem('ح', 'ح', 'H'),
+      _KeyItem('خ', 'خ', 'kh'),
+      _KeyItem('ذ', 'ذ', 'dh'),
+      _KeyItem('ز', 'ز', 'z'),
+      _KeyItem('ص', 'ص', 'S'),
+      _KeyItem('ط', 'ط', 'T'),
+      _KeyItem('ظ', 'ظ', 'Z'),
+      _KeyItem('ع', 'ع', 'ain'),
     ],
     [
-      _KeyItem('٠', '٠', '0'), _KeyItem('١', '١', '1'), _KeyItem('٢', '٢', '2'),
-      _KeyItem('٣', '٣', '3'), _KeyItem('٤', '٤', '4'),
+      _KeyItem('ف', 'ف', 'f'),
+      _KeyItem('ق', 'ق', 'q'),
+      _KeyItem('ك', 'ك', 'k'),
+      _KeyItem('ة', 'ة', 't'),
+      _KeyItem('ى', 'ى', 'a'),
+      _KeyItem('أ', 'أ', 'a'),
+      _KeyItem('إ', 'إ', 'i'),
+      _KeyItem('ؤ', 'ؤ', 'u'),
+      _KeyItem('ئ', 'ئ', 'i'),
     ],
     [
-      _KeyItem('٥', '٥', '5'), _KeyItem('٦', '٦', '6'), _KeyItem('٧', '٧', '7'),
-      _KeyItem('٨', '٨', '8'), _KeyItem('٩', '٩', '9'),
+      _KeyItem('لا', 'لا', 'laa'),
+      _KeyItem('ً', 'ـً', 'an'),
+      _KeyItem('ٍ', 'ـٍ', 'in'),
+      _KeyItem('ٌ', 'ـٌ', 'un'),
+      _KeyItem('ٰ', 'ـٰ', 'aa'),
+      _KeyItem('ٓ', 'ـٓ', 'mad'),
+      _KeyItem('@', '@', 'at'),
+      _KeyItem('#', '#', 'hsh'),
+      _KeyItem('%', '%', 'pct'),
     ],
   ];
 
   @override
   Widget build(BuildContext context) {
-    final rows = _layer == 1 ? _layer1 : _layer2;
+    final rows = _layer == _KeyboardLayer.letters
+        ? _letterRows
+        : _layer == _KeyboardLayer.symbols
+            ? _symbolRows
+            : _arabicExtraRows;
+    final isRtl = _layer != _KeyboardLayer.symbols;
+
     return SingleChildScrollView(
       child: Card(
         elevation: 0,
@@ -111,7 +192,7 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
           side: const BorderSide(color: Color(0xFFE7E5E4)),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -119,7 +200,11 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    _layer == 1 ? 'Arabi-Malayalam Keys' : 'Arabic Letters & Numerals',
+                    _layer == _KeyboardLayer.letters
+                        ? 'Arabi-Malayalam Keyboard'
+                        : _layer == _KeyboardLayer.symbols
+                            ? 'Numbers & Symbols (٠-٩ · 0-9)'
+                            : 'Arabic Letters & Tanween',
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -128,26 +213,34 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                   ),
                   Row(
                     children: [
-                      FilledButton.tonal(
-                        onPressed: () => setState(() => _layer = _layer == 1 ? 2 : 1),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFEF3C7),
-                          foregroundColor: const Color(0xFF78350F),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          minimumSize: const Size(0, 30),
+                      if (_layer != _KeyboardLayer.letters) ...[
+                        FilledButton.tonal(
+                          onPressed: () => setState(() {
+                            _layer = _layer == _KeyboardLayer.symbols
+                                ? _KeyboardLayer.arabicExtra
+                                : _KeyboardLayer.symbols;
+                          }),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFFEF3C7),
+                            foregroundColor: const Color(0xFF78350F),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            minimumSize: const Size(0, 30),
+                          ),
+                          child: Text(
+                            _layer == _KeyboardLayer.symbols
+                                ? 'عرب Extra'
+                                : '123 Symbols',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
                         ),
-                        child: Text(
-                          _layer == 1 ? 'Arabic / 123' : 'Arabi-ML',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
+                        const SizedBox(width: 6),
+                      ],
                       FilledButton.tonal(
                         onPressed: widget.onBackspace,
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFFFEE2E2),
                           foregroundColor: const Color(0xFF991B1B),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                           minimumSize: const Size(0, 30),
                         ),
                         child: const Icon(Icons.backspace_outlined, size: 16),
@@ -156,11 +249,11 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Directionality(
                 textDirection: TextDirection.rtl,
                 child: SizedBox(
-                  height: 46,
+                  height: 44,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _diacritics.length,
@@ -171,7 +264,7 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                         borderRadius: BorderRadius.circular(10),
                         onTap: () => widget.onInsert(d.char),
                         child: Container(
-                          width: 46,
+                          width: 44,
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFFBEB),
                             borderRadius: BorderRadius.circular(10),
@@ -183,10 +276,10 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                               Text(
                                 d.label,
                                 style: GoogleFonts.notoNaskhArabic(
-                                  fontSize: 18,
+                                  fontSize: 17,
                                   fontWeight: FontWeight.bold,
                                   color: const Color(0xFF78350F),
-                                  height: 1.15,
+                                  height: 1.1,
                                 ),
                               ),
                               Text(
@@ -201,9 +294,9 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Directionality(
-                textDirection: TextDirection.rtl,
+                textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
                 child: Column(
                   children: rows.map((row) {
                     return Padding(
@@ -212,31 +305,50 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                         children: row.map((k) {
                           return Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                              padding: const EdgeInsets.symmetric(horizontal: 1.5),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: () => widget.onInsert(k.char),
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => k.isBackspace
+                                    ? widget.onBackspace()
+                                    : widget.onInsert(k.char),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 6),
+                                  padding: const EdgeInsets.symmetric(vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFAFAF9),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFFE7E5E4)),
+                                    color: k.isBackspace
+                                        ? const Color(0xFFFEF2F2)
+                                        : const Color(0xFFFAFAF9),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: k.isBackspace
+                                          ? const Color(0xFFFECACA)
+                                          : const Color(0xFFE7E5E4),
+                                    ),
                                   ),
                                   child: Column(
                                     children: [
                                       Text(
                                         k.label,
-                                        style: GoogleFonts.notoNaskhArabic(
-                                          fontSize: 22,
-                                          color: const Color(0xFF1C1917),
-                                          height: 1.25,
-                                        ),
+                                        style: isRtl
+                                            ? GoogleFonts.notoNaskhArabic(
+                                                fontSize: 19,
+                                                color: k.isBackspace
+                                                    ? const Color(0xFF991B1B)
+                                                    : const Color(0xFF1C1917),
+                                                height: 1.2,
+                                              )
+                                            : TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
+                                                color: k.isBackspace
+                                                    ? const Color(0xFF991B1B)
+                                                    : const Color(0xFF1C1917),
+                                                height: 1.35,
+                                              ),
                                       ),
                                       Text(
                                         k.hint,
                                         style: const TextStyle(
-                                          fontSize: 10,
+                                          fontSize: 9,
                                           color: Color(0xFF78716C),
                                         ),
                                       ),
@@ -256,39 +368,88 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
               Row(
                 children: [
                   Expanded(
-                    flex: 2,
+                    flex: 17,
+                    child: FilledButton.tonal(
+                      onPressed: () => setState(() {
+                        _layer = _layer == _KeyboardLayer.letters
+                            ? _KeyboardLayer.symbols
+                            : _KeyboardLayer.letters;
+                      }),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _layer != _KeyboardLayer.letters
+                            ? const Color(0xFF064E3B)
+                            : const Color(0xFFFEF3C7),
+                        foregroundColor: _layer != _KeyboardLayer.letters
+                            ? Colors.white
+                            : const Color(0xFF78350F),
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 42),
+                      ),
+                      child: Text(
+                        _layer == _KeyboardLayer.letters ? '?123' : 'അ/ع',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    flex: 10,
                     child: OutlinedButton(
                       onPressed: () => widget.onInsert('،'),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 42),
+                      ),
                       child: Text('،', style: GoogleFonts.notoNaskhArabic(fontSize: 18)),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   Expanded(
-                    flex: 5,
+                    flex: 36,
                     child: FilledButton.tonal(
                       onPressed: () => widget.onInsert(' '),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFFECFDF5),
                         foregroundColor: const Color(0xFF064E3B),
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 42),
                       ),
-                      child: const Text('Space'),
+                      child: const Text('Space', style: TextStyle(fontSize: 12)),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   Expanded(
-                    flex: 2,
+                    flex: 10,
+                    child: OutlinedButton(
+                      onPressed: () => widget.onInsert('.'),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 42),
+                      ),
+                      child: const Text('.', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    flex: 10,
                     child: OutlinedButton(
                       onPressed: () => widget.onInsert('؟'),
-                      child: Text('؟', style: GoogleFonts.notoNaskhArabic(fontSize: 18)),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 42),
+                      ),
+                      child: Text('؟', style: GoogleFonts.notoNaskhArabic(fontSize: 16)),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   Expanded(
-                    flex: 2,
+                    flex: 15,
                     child: FilledButton(
                       onPressed: () => widget.onInsert('\n'),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF064E3B),
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 42),
                       ),
                       child: const Icon(Icons.keyboard_return, size: 18),
                     ),

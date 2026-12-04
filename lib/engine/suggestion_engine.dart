@@ -1,21 +1,24 @@
 import 'arabi_malayalam_engine.dart';
+import 'manglish_engine.dart';
 
 class WordSuggestion {
   final String arabi;
   final String manglish;
   final String malayalam;
   final bool isContinuation;
+  final bool isLiveWord;
 
   const WordSuggestion({
     required this.arabi,
     required this.manglish,
     required this.malayalam,
     this.isContinuation = false,
+    this.isLiveWord = false,
   });
 }
 
 class SuggestionEngine {
-  static const List<(String, String, String)> _lexicon = [
+  static const List<(String, String, String)> lexicon = [
     ('assalamu', 'അസ്സലാമു', 'اَس\u0651\u064Eلَامُ'),
     ('alaikum', 'അലൈക്കും', 'عَلَيْکُمْ'),
     ('warahmathullahi', 'വറഹ്മത്തുല്ലാഹി', 'وَرَحْمَةُ اللهِ'),
@@ -31,12 +34,15 @@ class SuggestionEngine {
     ('nabi', 'നബി', 'نَبِيْ'),
     ('madrasa', 'മദ്രസ', 'مَدْڔَسَ'),
     ('usthad', 'ഉസ്താദ്', 'اُسْتَادْ'),
+    ('ambalam', 'അമ്പലം', 'اَمْپَلَمْ'),
     ('kitab', 'കിതാബ്', 'کِتَابْ'),
     ('dua', 'ദുആ', 'دُعَاءْ'),
     ('namaskaram', 'നമസ്കാരം', 'نَمَسْکَاڔَمْ'),
+    ('salam', 'സലാം', 'سَلَامْ'),
     ('malayalam', 'മലയാളം', 'مَلَيَاضَمْ'),
     ('arabimalayalam', 'അറബിമലയാളം', 'اَرَبِمَلَيَاضَمْ'),
     ('keralam', 'കേരളം', 'کٚيْڔَضَمْ'),
+    ('kerala', 'കേരള', 'کٚيْڔَضَ'),
     ('ente', 'എന്റെ', 'اٚنْڔٚ'),
     ('ninte', 'നിന്റെ', 'نِنْڔٚ'),
     ('avante', 'അവന്റെ', 'اَوَنْڔٚ'),
@@ -48,6 +54,7 @@ class SuggestionEngine {
     ('palli', 'പള്ളി', 'پَض\u0651\u0650'),
     ('veedu', 'വീട്', 'وِيْڊْ'),
     ('naadu', 'നാട്', 'نَاڊْ'),
+    ('kaadu', 'കാട്', 'کَاڊْ'),
     ('vellam', 'വെള്ളം', 'وٚض\u0651\u064Eمْ'),
     ('mazha', 'മഴ', 'مَژَ'),
     ('kuttikal', 'കുട്ടികൾ', 'کُڊ\u0651\u0650کَضْ'),
@@ -109,12 +116,12 @@ class SuggestionEngine {
     'اٚل\u0651\u064Eاوَڔُمْ': ['sukhamaano', 'varoo', 'santhosham'],
   };
 
-  static String _stripDiacritics(String s) {
+  static String stripDiacritics(String s) {
     return s.replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '');
   }
 
   static WordSuggestion? _byKey(String manglishKey, {bool isContinuation = false}) {
-    for (final item in _lexicon) {
+    for (final item in lexicon) {
       if (item.$1 == manglishKey) {
         return WordSuggestion(
           arabi: item.$3,
@@ -136,11 +143,13 @@ class SuggestionEngine {
     bool arabicDigits = true,
   }) {
     final List<WordSuggestion> out = [];
-    final Set<String> seen = {};
+    final Set<String> seenPairs = {};
 
     void addSug(WordSuggestion? s) {
-      if (s == null || seen.contains(s.arabi)) return;
-      seen.add(s.arabi);
+      if (s == null) return;
+      final key = '${s.arabi}|${s.manglish}';
+      if (seenPairs.contains(key)) return;
+      seenPairs.add(key);
       out.add(s);
     }
 
@@ -148,7 +157,7 @@ class SuggestionEngine {
         ? manglishText
         : (activeTab == 1 ? malayalamText : arabiText);
 
-    if (activeRaw.isEmpty) {
+    if (activeRaw.trim().isEmpty) {
       for (final key in ['assalamu', 'bismillah', 'arabimalayalam', 'namaskaram', 'ente', 'keralam']) {
         addSug(_byKey(key, isContinuation: true));
       }
@@ -158,95 +167,143 @@ class SuggestionEngine {
     if (activeRaw.endsWith(' ') || activeRaw.endsWith('\n')) {
       final words = arabiText.trim().split(RegExp(r'\s+'));
       final lastWord = words.isNotEmpty ? words.last : '';
-      final directNext = _nextWordMap[lastWord];
-      if (directNext != null) {
-        for (final key in directNext) {
-          addSug(_byKey(key, isContinuation: true));
-        }
-      } else {
-        final strippedLast = _stripDiacritics(lastWord);
+      var nextList = _nextWordMap[lastWord];
+      if (nextList == null) {
+        final strippedLast = stripDiacritics(lastWord);
         for (final entry in _nextWordMap.entries) {
-          if (_stripDiacritics(entry.key) == strippedLast) {
-            for (final key in entry.value) {
-              addSug(_byKey(key, isContinuation: true));
-            }
+          if (stripDiacritics(entry.key) == strippedLast) {
+            nextList = entry.value;
             break;
           }
         }
       }
-      for (final key in ['nalla', 'ente', 'inshallah', 'alhamdulillah', 'santhosham', 'nanni']) {
-        if (out.length >= 7) break;
-        addSug(_byKey(key, isContinuation: true));
+      if (nextList != null) {
+        for (final key in nextList) {
+          if (out.length >= 6) break;
+          addSug(_byKey(key, isContinuation: true));
+        }
       }
       return out;
     }
 
     if (activeTab == 0 && manglishText.isNotEmpty) {
-      final token = manglishText.split(RegExp(r'\s+')).last.toLowerCase();
-      if (token.isNotEmpty) {
-        for (final item in _lexicon) {
-          if (item.$1.startsWith(token)) {
-            addSug(WordSuggestion(
-              arabi: ArabiMalayalamEngine.malayalamToArabi(item.$2, useFa: useFa, arabicDigits: arabicDigits),
-              manglish: item.$1,
-              malayalam: item.$2,
-            ));
-          }
-          if (out.length >= 7) break;
-        }
-      }
-    } else if (activeTab == 1 && malayalamText.isNotEmpty) {
-      final token = malayalamText.split(RegExp(r'\s+')).last;
-      if (token.isNotEmpty) {
-        for (final item in _lexicon) {
-          if (item.$2.startsWith(token)) {
-            addSug(WordSuggestion(
-              arabi: ArabiMalayalamEngine.malayalamToArabi(item.$2, useFa: useFa, arabicDigits: arabicDigits),
-              manglish: item.$1,
-              malayalam: item.$2,
-            ));
-          }
-          if (out.length >= 7) break;
-        }
-      }
-    } else {
-      final token = arabiText.split(RegExp(r'\s+')).last;
-      final strippedToken = _stripDiacritics(token);
-      if (strippedToken.isNotEmpty) {
-        for (final item in _lexicon) {
-          if (item.$3.startsWith(token) || _stripDiacritics(item.$3).startsWith(strippedToken)) {
-            addSug(WordSuggestion(
-              arabi: item.$3,
-              manglish: item.$1,
-              malayalam: item.$2,
-            ));
-          }
-          if (out.length >= 7) break;
-        }
-      }
-    }
+      final rawToken = manglishText.split(RegExp(r'\s+')).last;
+      final token = rawToken.toLowerCase();
+      if (token.isEmpty) return out;
 
-    final currentArabiWord = arabiText.trim().split(RegExp(r'\s+')).last;
-    var nextList = _nextWordMap[currentArabiWord];
-    if (nextList == null) {
-      final strippedCurrent = _stripDiacritics(currentArabiWord);
-      for (final entry in _nextWordMap.entries) {
-        if (_stripDiacritics(entry.key) == strippedCurrent) {
-          nextList = entry.value;
-          break;
+      if (RegExp(r'^[a-zA-Z]+$').hasMatch(rawToken)) {
+        final liveMl = ManglishEngine.toMalayalam(rawToken);
+        final liveArabi = ArabiMalayalamEngine.malayalamToArabi(
+          liveMl,
+          useFa: useFa,
+          arabicDigits: arabicDigits,
+        );
+        if (liveArabi.isNotEmpty) {
+          addSug(WordSuggestion(
+            arabi: liveArabi,
+            manglish: rawToken,
+            malayalam: liveMl,
+            isLiveWord: true,
+          ));
         }
       }
-    }
-    if (nextList != null) {
-      for (final key in nextList) {
+
+      for (final item in lexicon) {
+        if (item.$1.startsWith(token)) {
+          addSug(WordSuggestion(
+            arabi: ArabiMalayalamEngine.malayalamToArabi(item.$2, useFa: useFa, arabicDigits: arabicDigits),
+            manglish: item.$1,
+            malayalam: item.$2,
+          ));
+        }
         if (out.length >= 7) break;
-        addSug(_byKey(key, isContinuation: true));
       }
+
+      if (out.length < 5 && token.length >= 2) {
+        for (final item in lexicon) {
+          if (!item.$1.startsWith(token) && item.$1.contains(token)) {
+            addSug(WordSuggestion(
+              arabi: ArabiMalayalamEngine.malayalamToArabi(item.$2, useFa: useFa, arabicDigits: arabicDigits),
+              manglish: item.$1,
+              malayalam: item.$2,
+            ));
+          }
+          if (out.length >= 7) break;
+        }
+      }
+      return out;
     }
 
-    if (out.isEmpty) {
-      for (final key in ['assalamu', 'ente', 'keralam', 'nalla']) {
-        addSug(_byKey(key, isContinuation: true));
+    if (activeTab == 1 && malayalamText.isNotEmpty) {
+      final token = malayalamText.split(RegExp(r'\s+')).last;
+      if (token.isEmpty) return out;
+
+      final liveArabi = ArabiMalayalamEngine.malayalamToArabi(
+        token,
+        useFa: useFa,
+        arabicDigits: arabicDigits,
+      );
+      if (liveArabi.isNotEmpty) {
+        addSug(WordSuggestion(
+          arabi: liveArabi,
+          manglish: token,
+          malayalam: token,
+          isLiveWord: true,
+        ));
+      }
+
+      for (final item in lexicon) {
+        if (item.$2.startsWith(token)) {
+          addSug(WordSuggestion(
+            arabi: ArabiMalayalamEngine.malayalamToArabi(item.$2, useFa: useFa, arabicDigits: arabicDigits),
+            manglish: item.$1,
+            malayalam: item.$2,
+          ));
+        }
+        if (out.length >= 7) break;
+      }
+
+      if (out.length < 5 && token.length >= 2) {
+        for (final item in lexicon) {
+          if (!item.$2.startsWith(token) && item.$2.contains(token)) {
+            addSug(WordSuggestion(
+              arabi: ArabiMalayalamEngine.malayalamToArabi(item.$2, useFa: useFa, arabicDigits: arabicDigits),
+              manglish: item.$1,
+              malayalam: item.$2,
+            ));
+          }
+          if (out.length >= 7) break;
+        }
+      }
+      return out;
+    }
+
+    final token = arabiText.split(RegExp(r'\s+')).last;
+    final strippedToken = stripDiacritics(token);
+    if (strippedToken.isEmpty) return out;
+
+    for (final item in lexicon) {
+      if (item.$3.startsWith(token) || stripDiacritics(item.$3).startsWith(strippedToken)) {
+        addSug(WordSuggestion(
+          arabi: item.$3,
+          manglish: item.$1,
+          malayalam: item.$2,
+        ));
+      }
+      if (out.length >= 7) break;
+    }
+
+    if (out.length < 5 && strippedToken.length >= 2) {
+      for (final item in lexicon) {
+        final strippedItem = stripDiacritics(item.$3);
+        if (!strippedItem.startsWith(strippedToken) && strippedItem.contains(strippedToken)) {
+          addSug(WordSuggestion(
+            arabi: item.$3,
+            manglish: item.$1,
+            malayalam: item.$2,
+          ));
+        }
+        if (out.length >= 7) break;
       }
     }
 

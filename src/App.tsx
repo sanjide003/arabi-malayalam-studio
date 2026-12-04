@@ -395,30 +395,38 @@ export function App() {
             <section aria-label="Live word suggestions" className="w-full">
               <div className="mb-1.5 flex items-center justify-between px-0.5 text-[11px] text-stone-500">
                 <span>Live Suggestions</span>
-                <span>Tap to insert</span>
+                <span>
+                  {suggestions.length > 0
+                    ? 'Tap to insert'
+                    : 'No matching suggestions'}
+                </span>
               </div>
-              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 lg:flex-wrap">
-                {suggestions.map((sug) => (
-                  <button
-                    key={sug.manglish + sug.arabi}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplySuggestion(sug)}
-                    className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-full border px-3 py-1 transition active:scale-95 ${
-                      sug.isContinuation
-                        ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100'
-                        : 'border-stone-300 bg-white hover:bg-stone-50'
-                    }`}
-                  >
-                    <span className="font-arabi text-lg leading-none font-semibold text-[#064E3B]">
-                      {sug.arabi}
-                    </span>
-                    <span className="text-[11px] font-medium text-stone-500">
-                      {sug.manglish}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {suggestions.length > 0 && (
+                <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 lg:flex-wrap">
+                  {suggestions.map((sug) => (
+                    <button
+                      key={`${sug.manglish}-${sug.arabi}-${sug.isLiveWord ? 'live' : 'lex'}`}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleApplySuggestion(sug)}
+                      className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-full border px-3 py-1 transition active:scale-95 ${
+                        sug.isLiveWord
+                          ? 'border-amber-300 bg-amber-50 hover:bg-amber-100'
+                          : sug.isContinuation
+                            ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100'
+                            : 'border-stone-300 bg-white hover:bg-stone-50'
+                      }`}
+                    >
+                      <span className="font-arabi text-lg leading-none font-semibold text-[#064E3B]">
+                        {sug.arabi}
+                      </span>
+                      <span className="text-[11px] font-medium text-stone-500">
+                        {sug.manglish}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
 

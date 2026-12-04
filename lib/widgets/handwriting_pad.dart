@@ -1,15 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../engine/arabi_malayalam_engine.dart';
-
-class _Stroke {
-  final Color color;
-  final double width;
-  final List<Offset> points;
-  bool isDot;
-  _Stroke(this.color, this.width, this.points, {this.isDot = true});
-}
+import '../engine/handwriting_classifier.dart';
 
 class HandwritingPad extends StatefulWidget {
   final ValueChanged<String> onInsert;
@@ -26,12 +20,17 @@ class HandwritingPad extends StatefulWidget {
 }
 
 class _HandwritingPadState extends State<HandwritingPad> {
-  final List<_Stroke> _strokes = [];
-  bool _letterMode = true;
+  final List<Stroke> _strokes = [];
   Color _inkColor = const Color(0xFF064E3B);
   double _brushSize = 5.0;
-  List<(String, String)> _candidates = [];
+  List<HandwritingCandidate> _candidates = [];
+  String _primaryWord = '';
+  bool _autoCommitPending = false;
+  String _lastAutoTyped = '';
   int? _activePointer;
+  Timer? _autoCommitTimer;
+
+  static const Duration _autoCommitDelay = Duration(milliseconds: 1400);
 
   static const List<Color> _palette = [
     Color(0xFF064E3B),
@@ -50,80 +49,76 @@ class _HandwritingPadState extends State<HandwritingPad> {
     (ArabiMalayalamEngine.shadda, 'ـّ', 'dbl'),
   ];
 
-  void _classifyStrokes() {
-    if (!_letterMode || _strokes.isEmpty) {
-      setState(() => _candidates = []);
+  @override
+  void dispose() {
+    _autoCommitTimer?.cancel();
+    super.dispose();
+  }
+
+  void _cancelAutoCommit() {
+    _autoCommitTimer?.cancel();
+    _autoCommitTimer = null;
+    if (_autoCommitPending) {
+      setState(() => _autoCommitPending = false);
+    }
+  }
+
+  void _clearPad() {
+    _autoCommitTimer?.cancel();
+    _autoCommitTimer = null;
+    setState(() {
+      _strokes.clear();
+      _candidates = [];
+      _primaryWord = '';
+      _autoCommitPending = false;
+    });
+  }
+
+  void _commitText(String text, {bool addSpace = false}) {
+    if (text.isEmpty) return;
+    widget.onInsert(addSpace ? '$text ' : text);
+    setState(() => _lastAutoTyped = text);
+    _clearPad();
+  }
+
+  void _runRecognition({required bool scheduleAutoCommit}) {
+    _autoCommitTimer?.cancel();
+    _autoCommitTimer = null;
+
+    if (_strokes.isEmpty) {
+      setState(() {
+        _candidates = [];
+        _primaryWord = '';
+        _autoCommitPending = false;
+      });
       return;
     }
 
-    final dotCount = _strokes.where((s) => s.isDot).length;
-    final bodyStrokes = _strokes.where((s) => !s.isDot).toList();
-    final source = bodyStrokes.isNotEmpty ? bodyStrokes : _strokes;
-    final allPts = source.expand((s) => s.points).toList();
-    if (allPts.isEmpty) return;
+    final result = HandwritingWordRecognizer.recognizeWord(_strokes);
+    setState(() {
+      _candidates = result.candidates;
+      _primaryWord = result.primaryWord;
+      _autoCommitPending = scheduleAutoCommit && result.primaryWord.isNotEmpty;
+    });
 
-    double minX = double.infinity, maxX = -double.infinity;
-    double minY = double.infinity, maxY = -double.infinity;
-    for (final p in allPts) {
-      if (p.dx < minX) minX = p.dx;
-      if (p.dx > maxX) maxX = p.dx;
-      if (p.dy < minY) minY = p.dy;
-      if (p.dy > maxY) maxY = p.dy;
+    if (scheduleAutoCommit && result.primaryWord.isNotEmpty) {
+      final word = result.primaryWord;
+      final isMultiGlyph = result.glyphCount >= 2;
+      _autoCommitTimer = Timer(_autoCommitDelay, () {
+        if (!mounted) return;
+        _commitText(word, addSpace: isMultiGlyph);
+      });
     }
-
-    final w = max(maxX - minX, 1.0);
-    final h = max(maxY - minY, 1.0);
-    final ratio = w / h;
-    final midY = (minY + maxY) / 2.0;
-
-    int dotsAbove = 0;
-    int dotsBelow = 0;
-    for (final d in _strokes.where((s) => s.isDot)) {
-      if (d.points.first.dy < midY) {
-        dotsAbove++;
-      } else {
-        dotsBelow++;
-      }
-    }
-
-    List<(String, String)> result;
-
-    if (dotCount >= 3 && dotsBelow >= 3 && dotsAbove >= 1) {
-      result = [('ڿَ', 'nja'), ('چَ', 'cha'), ('پَ', 'pa'), ('ۺَ', 'Sha')];
-    } else if (dotCount >= 3 && dotsBelow >= 2) {
-      result = [('پَ', 'pa'), ('چَ', 'cha'), ('ڿَ', 'nja'), ('پَھ', 'pha')];
-    } else if (dotCount >= 3 && dotsAbove >= 2) {
-      result = [('شَ', 'sha'), ('ژَ', 'zha'), ('ۺَ', 'Sha'), ('ثَ', 'th')];
-    } else if (dotCount == 2 && dotsAbove >= 1) {
-      result = [('تَ', 'tha'), ('ڗَ', 'Da'), ('قَ', 'qa'), ('تَھ', 'thha')];
-    } else if (dotCount == 2 && dotsBelow >= 1) {
-      result = [('يَ', 'ya'), ('پَ', 'pa'), ('بَ', 'ba')];
-    } else if (dotCount == 1 && dotsBelow == 1) {
-      result = [('بَ', 'ba'), ('ڊَ', 'Ta'), ('ڔَ', 'ra'), ('ڹَ', 'Na'), ('جَ', 'ja')];
-    } else if (dotCount == 1 && dotsAbove == 1) {
-      result = [('نَ', 'na'), ('ضَ', 'La'), ('غَ', 'nga'), ('فَ', 'fa'), ('زَ', 'za')];
-    } else if (bodyStrokes.length == 1 && ratio < 0.45) {
-      result = [('ا', 'aa'), ('اَ', 'a'), ('لَ', 'la'), ('ڔَ', 'ra'), ('رَ', 'Ra')];
-    } else if (bodyStrokes.length == 1 && ratio > 1.75) {
-      result = [('سَ', 'sa'), ('بَ', 'ba'), ('تَ', 'tha'), ('کَ', 'ka'), ('دَ', 'da')];
-    } else if (bodyStrokes.length >= 2) {
-      result = [('کَ', 'ka'), ('گَ', 'ga'), ('کَھ', 'kha'), ('گَھ', 'gha'), ('بَھ', 'bha')];
-    } else {
-      final first = source.first.points.first;
-      final last = source.last.points.last;
-      final isClosed = (last - first).distance < max(w, h) * 0.38;
-      if (isClosed) {
-        result = [('مَ', 'ma'), ('وَ', 'va'), ('هَ', 'ha'), ('اٗ', 'o'), ('دَ', 'da')];
-      } else {
-        result = [('دَ', 'da'), ('رَ', 'Ra'), ('کَ', 'ka'), ('لَ', 'la'), ('سَ', 'sa'), ('حَ', 'ha')];
-      }
-    }
-
-    setState(() => _candidates = result);
   }
 
   @override
   Widget build(BuildContext context) {
+    final statusText = _autoCommitPending && _primaryWord.isNotEmpty
+        ? 'Auto-typing "$_primaryWord"...'
+        : _lastAutoTyped.isNotEmpty
+            ? 'Typed "$_lastAutoTyped" — write next word'
+            : 'Write words right-to-left · Auto-types on pause';
+
     return Card(
       elevation: 0,
       color: Colors.white,
@@ -139,18 +134,43 @@ class _HandwritingPadState extends State<HandwritingPad> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('Letter Pad', style: TextStyle(fontSize: 11))),
-                    ButtonSegment(value: false, label: Text('Freehand', style: TextStyle(fontSize: 11))),
-                  ],
-                  selected: {_letterMode},
-                  onSelectionChanged: (v) {
-                    setState(() => _letterMode = v.first);
-                    _classifyStrokes();
-                  },
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Word Handwriting Pad',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF064E3B),
+                        ),
+                      ),
+                      Text(
+                        statusText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF78716C)),
+                      ),
+                    ],
+                  ),
                 ),
+                if (_primaryWord.isNotEmpty) ...[
+                  FilledButton.icon(
+                    onPressed: () => _commitText(
+                      _primaryWord,
+                      addSpace: _candidates.isNotEmpty && _candidates.first.isWord,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF064E3B),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 32),
+                    ),
+                    icon: const Icon(Icons.check_rounded, size: 14),
+                    label: const Text('Insert', style: TextStyle(fontSize: 11)),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: _palette.map((c) {
@@ -172,62 +192,58 @@ class _HandwritingPadState extends State<HandwritingPad> {
                 ),
               ],
             ),
-            if (_letterMode) ...[
-              const SizedBox(height: 8),
-              Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
-                ),
-                child: _candidates.isEmpty
-                    ? const Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Draw a letter and tap dots (nuqta) — suggestions appear here',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF57534E)),
-                        ),
-                      )
-                    : ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _candidates.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 6),
-                        itemBuilder: (_, idx) {
-                          final cand = _candidates[idx];
-                          return Center(
-                            child: ActionChip(
-                              backgroundColor: Colors.white,
-                              visualDensity: VisualDensity.compact,
-                              label: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    cand.$1,
-                                    style: GoogleFonts.notoNaskhArabic(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF064E3B),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(cand.$2, style: const TextStyle(fontSize: 10)),
-                                ],
-                              ),
-                              onPressed: () {
-                                widget.onInsert(cand.$1);
-                                setState(() {
-                                  _strokes.clear();
-                                  _candidates = [];
-                                });
-                              },
-                            ),
-                          );
-                        },
-                      ),
+            const SizedBox(height: 8),
+            Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFA7F3D0)),
               ),
-            ],
+              child: _candidates.isEmpty
+                  ? const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Write a full word or letter — tap a match or pause to auto-type',
+                        style: TextStyle(fontSize: 11, color: Color(0xFF57534E)),
+                      ),
+                    )
+                  : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _candidates.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 6),
+                      itemBuilder: (_, idx) {
+                        final cand = _candidates[idx];
+                        return Center(
+                          child: ActionChip(
+                            backgroundColor: Colors.white,
+                            side: BorderSide(
+                              color: idx == 0 ? const Color(0xFF064E3B) : const Color(0xFFA7F3D0),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            label: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  cand.arabi,
+                                  textDirection: TextDirection.rtl,
+                                  style: GoogleFonts.notoNaskhArabic(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF064E3B),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(cand.hint, style: const TextStyle(fontSize: 10)),
+                              ],
+                            ),
+                            onPressed: () => _commitText(cand.arabi, addSpace: cand.isWord),
+                          ),
+                        );
+                      },
+                    ),
+            ),
             const SizedBox(height: 8),
             Expanded(
               child: Container(
@@ -243,9 +259,11 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     behavior: HitTestBehavior.opaque,
                     onPointerDown: (e) {
                       if (_activePointer != null) return;
+                      _cancelAutoCommit();
                       _activePointer = e.pointer;
                       setState(() {
-                        _strokes.add(_Stroke(_inkColor, _brushSize, [e.localPosition], isDot: true));
+                        _lastAutoTyped = '';
+                        _strokes.add(Stroke(_inkColor, _brushSize, [e.localPosition], isDot: true));
                       });
                     },
                     onPointerMove: (e) {
@@ -261,7 +279,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     onPointerUp: (e) {
                       if (_activePointer != e.pointer) return;
                       _activePointer = null;
-                      _classifyStrokes();
+                      _runRecognition(scheduleAutoCommit: true);
                     },
                     onPointerCancel: (e) {
                       if (_activePointer == e.pointer) _activePointer = null;
@@ -273,7 +291,8 @@ class _HandwritingPadState extends State<HandwritingPad> {
                         if (_strokes.isEmpty)
                           const Center(
                             child: Text(
-                              'Draw letters or tap to place dots (nuqta)',
+                              'Write Arabi-Malayalam words right-to-left (→ ←) · Pause to auto-type',
+                              textAlign: TextAlign.center,
                               style: TextStyle(color: Color(0xFFA8A29E), fontSize: 12),
                             ),
                           ),
@@ -346,10 +365,8 @@ class _HandwritingPadState extends State<HandwritingPad> {
                   onPressed: _strokes.isEmpty
                       ? null
                       : () {
-                          setState(() {
-                            _strokes.removeLast();
-                          });
-                          _classifyStrokes();
+                          setState(() => _strokes.removeLast());
+                          _runRecognition(scheduleAutoCommit: _strokes.isNotEmpty);
                         },
                 ),
                 const SizedBox(width: 4),
@@ -358,10 +375,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     minimumSize: const Size(0, 34),
                   ),
-                  onPressed: () => setState(() {
-                    _strokes.clear();
-                    _candidates = [];
-                  }),
+                  onPressed: _clearPad,
                   child: const Text('Clear', style: TextStyle(fontSize: 12)),
                 ),
                 const SizedBox(width: 4),
@@ -370,7 +384,13 @@ class _HandwritingPadState extends State<HandwritingPad> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     minimumSize: const Size(0, 34),
                   ),
-                  onPressed: () => widget.onInsert(' '),
+                  onPressed: () {
+                    if (_primaryWord.isNotEmpty) {
+                      _commitText(_primaryWord, addSpace: true);
+                    } else {
+                      widget.onInsert(' ');
+                    }
+                  },
                   child: const Text('Space', style: TextStyle(fontSize: 12)),
                 ),
                 const SizedBox(width: 4),
@@ -393,7 +413,7 @@ class _HandwritingPadState extends State<HandwritingPad> {
 }
 
 class _HandwritingPainter extends CustomPainter {
-  final List<_Stroke> strokes;
+  final List<Stroke> strokes;
   _HandwritingPainter(this.strokes);
 
   @override

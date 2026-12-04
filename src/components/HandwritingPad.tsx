@@ -5,7 +5,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { Delete, Undo2 } from 'lucide-react';
+import { Check, Delete, Undo2 } from 'lucide-react';
 import {
   DAMMA,
   FATHA,
@@ -16,13 +16,13 @@ import {
   SUKUN,
 } from '../engine/arabiMalayalamEngine';
 import {
-  classifyHandwritingStrokes,
+  recognizeHandwritingWord,
   type HandwritingCandidate,
   type Stroke,
 } from '../engine/handwritingClassifier';
 
 interface HandwritingPadProps {
-  onInsert: (char: string) => void;
+  onInsert: (text: string) => void;
   onBackspace: () => void;
 }
 
@@ -43,6 +43,8 @@ const QUICK_MARKS = [
   { char: SHADDA, label: 'ـّ', hint: 'dbl' },
 ];
 
+const AUTO_COMMIT_MS = 1400;
+
 export function HandwritingPad({
   onInsert,
   onBackspace,
@@ -50,13 +52,25 @@ export function HandwritingPad({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<Stroke[]>([]);
   const activePointerRef = useRef<number | null>(null);
+  const autoCommitTimerRef = useRef<number | null>(null);
+  const onInsertRef = useRef(onInsert);
+  onInsertRef.current = onInsert;
 
-  const [mode, setMode] = useState<'letter' | 'free'>('letter');
   const [inkColor, setInkColor] = useState('#064E3B');
   const [brushSize, setBrushSize] = useState(5);
   const [strokeCount, setStrokeCount] = useState(0);
   const [candidates, setCandidates] = useState<HandwritingCandidate[]>([]);
-  const [justInserted, setJustInserted] = useState(false);
+  const [primaryWord, setPrimaryWord] = useState('');
+  const [autoCommitPending, setAutoCommitPending] = useState(false);
+  const [lastAutoTyped, setLastAutoTyped] = useState('');
+
+  const cancelAutoCommit = useCallback(() => {
+    if (autoCommitTimerRef.current !== null) {
+      window.clearTimeout(autoCommitTimerRef.current);
+      autoCommitTimerRef.current = null;
+    }
+    setAutoCommitPending(false);
+  }, []);
 
   const redrawCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -69,7 +83,6 @@ export function HandwritingPad({
 
     ctx.clearRect(0, 0, rect.width, rect.height);
 
-    // Subtle baseline guides for Arabi-Malayalam letter proportion
     ctx.strokeStyle = 'rgba(6, 78, 59, 0.1)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -108,6 +121,54 @@ export function HandwritingPad({
     }
   }, []);
 
+  const clearPad = useCallback(() => {
+    cancelAutoCommit();
+    strokesRef.current = [];
+    activePointerRef.current = null;
+    setStrokeCount(0);
+    setCandidates([]);
+    setPrimaryWord('');
+    redrawCanvas();
+  }, [cancelAutoCommit, redrawCanvas]);
+
+  const commitText = useCallback(
+    (text: string, addSpaceAfterWord: boolean) => {
+      if (!text) return;
+      const toInsert = addSpaceAfterWord ? `${text} ` : text;
+      onInsertRef.current(toInsert);
+      setLastAutoTyped(text);
+      clearPad();
+    },
+    [clearPad],
+  );
+
+  const runRecognition = useCallback(
+    (scheduleAutoCommit: boolean) => {
+      cancelAutoCommit();
+      if (strokesRef.current.length === 0) {
+        setCandidates([]);
+        setPrimaryWord('');
+        return;
+      }
+
+      const result = recognizeHandwritingWord(strokesRef.current);
+      setCandidates(result.candidates);
+      setPrimaryWord(result.primaryWord);
+
+      if (scheduleAutoCommit && result.primaryWord) {
+        setAutoCommitPending(true);
+        const wordToCommit = result.primaryWord;
+        const isMultiGlyph = result.glyphCount >= 2;
+        autoCommitTimerRef.current = window.setTimeout(() => {
+          autoCommitTimerRef.current = null;
+          setAutoCommitPending(false);
+          commitText(wordToCommit, isMultiGlyph);
+        }, AUTO_COMMIT_MS);
+      }
+    },
+    [cancelAutoCommit, commitText],
+  );
+
   const syncCanvasResolution = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -139,23 +200,16 @@ export function HandwritingPad({
       syncCanvasResolution();
     });
     observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [syncCanvasResolution]);
-
-  const refreshCandidates = useCallback(
-    (targetMode: 'letter' | 'free') => {
-      if (targetMode !== 'letter' || strokesRef.current.length === 0) {
-        setCandidates([]);
-        return;
-      }
-      setCandidates(classifyHandwritingStrokes(strokesRef.current));
-    },
-    [],
-  );
+    return () => {
+      observer.disconnect();
+      cancelAutoCommit();
+    };
+  }, [syncCanvasResolution, cancelAutoCommit]);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (activePointerRef.current !== null) return;
     e.preventDefault();
+    cancelAutoCommit();
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -173,7 +227,7 @@ export function HandwritingPad({
       },
     ];
     setStrokeCount(strokesRef.current.length);
-    setJustInserted(false);
+    setLastAutoTyped('');
     redrawCanvas();
   };
 
@@ -203,121 +257,96 @@ export function HandwritingPad({
   const finishPointer = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (activePointerRef.current !== e.pointerId) return;
     activePointerRef.current = null;
-    refreshCandidates(mode);
-  };
-
-  const handleModeSwitch = (nextMode: 'letter' | 'free') => {
-    setMode(nextMode);
-    setJustInserted(false);
-    refreshCandidates(nextMode);
+    runRecognition(true);
   };
 
   const handleUndo = () => {
     if (strokesRef.current.length === 0) return;
     strokesRef.current = strokesRef.current.slice(0, -1);
     setStrokeCount(strokesRef.current.length);
-    setJustInserted(false);
     redrawCanvas();
-    refreshCandidates(mode);
-  };
-
-  const handleClear = () => {
-    strokesRef.current = [];
-    activePointerRef.current = null;
-    setStrokeCount(0);
-    setCandidates([]);
-    setJustInserted(false);
-    redrawCanvas();
-  };
-
-  const handlePickCandidate = (arabi: string) => {
-    onInsert(arabi);
-    strokesRef.current = [];
-    activePointerRef.current = null;
-    setStrokeCount(0);
-    setCandidates([]);
-    setJustInserted(true);
-    redrawCanvas();
+    runRecognition(strokesRef.current.length > 0);
   };
 
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-0.5">
-          <button
-            type="button"
-            onClick={() => handleModeSwitch('letter')}
-            className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition whitespace-nowrap ${
-              mode === 'letter'
-                ? 'bg-[#064E3B] text-white shadow-xs'
-                : 'text-stone-600 hover:text-stone-900'
-            }`}
-          >
-            Letter Pad
-          </button>
-          <button
-            type="button"
-            onClick={() => handleModeSwitch('free')}
-            className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition whitespace-nowrap ${
-              mode === 'free'
-                ? 'bg-[#064E3B] text-white shadow-xs'
-                : 'text-stone-600 hover:text-stone-900'
-            }`}
-          >
-            Freehand
-          </button>
+        <div className="min-w-0">
+          <div className="text-xs font-bold text-[#064E3B]">
+            Word Handwriting Pad
+          </div>
+          <div className="text-[11px] text-stone-500">
+            {autoCommitPending && primaryWord
+              ? `Auto-typing "${primaryWord}"...`
+              : lastAutoTyped
+                ? `Typed "${lastAutoTyped}" — write next word`
+                : 'Write words right-to-left · Auto-types after pause'}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {INK_PALETTE.map((item) => (
+        <div className="flex items-center gap-2">
+          {primaryWord && (
             <button
-              key={item.color}
               type="button"
-              aria-label={item.label}
-              onClick={() => setInkColor(item.color)}
-              style={{ backgroundColor: item.color }}
-              className={`h-6 w-6 rounded-full border-2 transition ${
-                inkColor === item.color
-                  ? 'border-amber-400 ring-2 ring-amber-400/40'
-                  : 'border-transparent hover:scale-105'
-              }`}
-            />
-          ))}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => commitText(primaryWord, candidates[0]?.isWord ?? false)}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-[#064E3B] px-2.5 text-xs font-semibold text-white transition hover:bg-[#047857] active:scale-95"
+            >
+              <Check className="h-3.5 w-3.5" />
+              Insert
+            </button>
+          )}
+          <div className="flex items-center gap-1.5">
+            {INK_PALETTE.map((item) => (
+              <button
+                key={item.color}
+                type="button"
+                aria-label={item.label}
+                onClick={() => setInkColor(item.color)}
+                style={{ backgroundColor: item.color }}
+                className={`h-6 w-6 rounded-full border-2 transition ${
+                  inkColor === item.color
+                    ? 'border-amber-400 ring-2 ring-amber-400/40'
+                    : 'border-transparent hover:scale-105'
+                }`}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Recognition Candidate Chips */}
-      {mode === 'letter' && (
-        <div className="no-scrollbar mt-2.5 flex min-h-[46px] items-center gap-1.5 overflow-x-auto rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1">
-          {candidates.length > 0 ? (
-            candidates.map((cand) => (
-              <button
-                key={cand.arabi + cand.hint}
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handlePickCandidate(cand.arabi)}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-emerald-300 bg-white px-3 py-1 transition hover:bg-emerald-100 active:scale-95"
-              >
-                <span className="font-arabi text-lg font-bold text-[#064E3B]">
-                  {cand.arabi}
-                </span>
-                <span className="text-[11px] font-medium text-stone-500">
-                  {cand.hint}
-                </span>
-              </button>
-            ))
-          ) : (
-            <span className="text-xs text-stone-600">
-              {justInserted
-                ? 'Inserted! Draw the next letter or tap nuqta dots.'
-                : 'Draw a letter and tap dots (nuqta) — suggestions appear here'}
-            </span>
-          )}
-        </div>
-      )}
+      {/* Live Word & Letter Candidates */}
+      <div className="no-scrollbar mt-2.5 flex min-h-[46px] items-center gap-1.5 overflow-x-auto rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1">
+        {candidates.length > 0 ? (
+          candidates.map((cand, idx) => (
+            <button
+              key={cand.arabi + cand.hint + idx}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => commitText(cand.arabi, Boolean(cand.isWord))}
+              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 transition active:scale-95 ${
+                idx === 0
+                  ? 'border-[#064E3B] bg-white shadow-xs'
+                  : 'border-emerald-300 bg-white hover:bg-emerald-100'
+              }`}
+            >
+              <span className="font-arabi text-lg font-bold text-[#064E3B]">
+                {cand.arabi}
+              </span>
+              <span className="text-[11px] font-medium text-stone-500">
+                {cand.hint}
+              </span>
+            </button>
+          ))
+        ) : (
+          <span className="text-xs text-stone-600">
+            Write a full word or letter across the pad — tap a match or pause to auto-type
+          </span>
+        )}
+      </div>
 
-      {/* Touch-Locked Drawing Canvas */}
-      <div className="relative mt-2.5 h-[220px] overflow-hidden rounded-2xl border-[1.5px] border-emerald-600 bg-stone-50 touch-none sm:h-[240px]">
+      {/* Touch-Locked Word Canvas */}
+      <div className="relative mt-2.5 h-[225px] overflow-hidden rounded-2xl border-[1.5px] border-emerald-600 bg-stone-50 touch-none sm:h-[245px]">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -328,7 +357,7 @@ export function HandwritingPad({
         />
         {strokeCount === 0 && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-xs text-stone-400">
-            Draw letters or tap to place dots (nuqta)
+            Write Arabi-Malayalam words right-to-left (→ ←) · Pause to auto-type
           </div>
         )}
       </div>
@@ -380,7 +409,7 @@ export function HandwritingPad({
           </button>
           <button
             type="button"
-            onClick={handleClear}
+            onClick={clearPad}
             className="min-h-[38px] rounded-xl border border-stone-200 bg-white px-2.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50"
           >
             Clear
@@ -388,7 +417,13 @@ export function HandwritingPad({
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onInsert(' ')}
+            onClick={() => {
+              if (primaryWord) {
+                commitText(primaryWord, true);
+              } else {
+                onInsert(' ');
+              }
+            }}
             className="min-h-[38px] rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-100"
           >
             Space
