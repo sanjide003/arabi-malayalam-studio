@@ -170,14 +170,26 @@ jobs:
           }
           JSON
 
+      - name: Clean Legacy Split-ABI Assets from Latest Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            for asset in $(gh release view latest --repo "${{ github.repository }}" --json assets -q '.assets[].name'); do
+              if [ "$asset" != "arabi-malayalam-studio.apk" ] && [ "$asset" != "version.json" ]; then
+                gh release delete-asset latest "$asset" --repo "${{ github.repository }}" --yes || true
+              fi
+            done
+          fi
+
       - name: Publish Direct Download APK & version.json (Latest Release)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: "Arabi-Malayalam Studio v2.2.${{ github.run_number }}"
           body: |
-            Automated Android APK release.
-            If updating from an older build shows **"App not installed as package conflicts with an existing package"**, uninstall the older version once and install this APK (future updates signed with the same persistent key will install cleanly).
+            Single universal Android APK release (supports all phones: arm64-v8a, armeabi-v7a, x86_64).
+            If updating from an older build shows **"App not installed as package conflicts with an existing package"**, uninstall the older version once and install this APK.
           make_latest: true
           files: |
             arabi-malayalam-studio.apk

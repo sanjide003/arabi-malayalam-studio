@@ -59,9 +59,10 @@ export async function fetchApkReleaseStatus(): Promise<ApkReleaseInfo> {
         body?: string;
         assets?: Array<{ name?: string; browser_download_url?: string }>;
       };
-      const apkAsset = rel.assets?.find((a) =>
-        a.name?.toLowerCase().endsWith('.apk'),
-      );
+      const apkAsset =
+        rel.assets?.find(
+          (a) => a.name?.toLowerCase() === 'arabi-malayalam-studio.apk',
+        ) ?? rel.assets?.find((a) => a.name?.toLowerCase().endsWith('.apk'));
       if (apkAsset?.browser_download_url) {
         return {
           status: 'available',

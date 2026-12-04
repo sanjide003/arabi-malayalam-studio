@@ -536,6 +536,7 @@ export function App() {
 
             {activeTab === 'keyboard' && (
               <ArabiKeyboard
+                arabicDigits={settings.arabicDigits}
                 onInsert={handleInsertSmart}
                 onBackspace={handleBackspaceSmart}
               />

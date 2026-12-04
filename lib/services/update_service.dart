@@ -80,10 +80,13 @@ class UpdateService {
         String apkUrl = '';
         for (final item in assets) {
           if (item is Map<String, dynamic>) {
-            final name = (item['name'] as String?) ?? '';
-            if (name.toLowerCase().endsWith('.apk')) {
+            final name = ((item['name'] as String?) ?? '').toLowerCase();
+            if (name == 'arabi-malayalam-studio.apk') {
               apkUrl = (item['browser_download_url'] as String?) ?? '';
               break;
+            }
+            if (apkUrl.isEmpty && name.endsWith('.apk')) {
+              apkUrl = (item['browser_download_url'] as String?) ?? '';
             }
           }
         }

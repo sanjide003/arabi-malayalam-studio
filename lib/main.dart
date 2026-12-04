@@ -686,7 +686,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
         : _tabIndex == 1
             ? _buildMalayalamPanel()
             : _tabIndex == 2
-                ? ArabiKeyboard(onInsert: _insertSmart, onBackspace: _backspaceSmart)
+                ? ArabiKeyboard(
+                    arabicDigits: _arabicDigits,
+                    onInsert: _insertSmart,
+                    onBackspace: _backspaceSmart,
+                  )
                 : HandwritingPad(onInsert: _insertSmart, onBackspace: _backspaceSmart);
   }
 
