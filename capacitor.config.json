@@ -1,0 +1,8 @@
+{
+  "appId": "com.arabimalayalam.studio",
+  "appName": "Arabi-Malayalam Studio",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
