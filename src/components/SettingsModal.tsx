@@ -47,11 +47,11 @@ export function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="updates-title"
-        className="flex w-full max-w-sm flex-col gap-4 rounded-2xl bg-white p-5 shadow-2xl"
+        className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-sky-200 bg-[#023B68] shadow-xs">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-sky-200 bg-[#023B68] shadow-xs dark:border-sky-400/30">
               <img
                 src="/app-icon.png"
                 alt="Arabi-Malayalam Studio logo"
@@ -61,11 +61,11 @@ export function SettingsModal({
             <div>
               <h2
                 id="updates-title"
-                className="text-base font-bold text-stone-900"
+                className="text-base font-bold text-stone-900 dark:text-slate-100"
               >
                 App Updates
               </h2>
-              <p className="text-xs font-medium text-stone-500 tabular-nums">
+              <p className="text-xs font-medium text-stone-500 tabular-nums dark:text-slate-400">
                 Arabi-Malayalam Studio · v{CURRENT_APP_VERSION}
               </p>
             </div>
@@ -75,15 +75,15 @@ export function SettingsModal({
             type="button"
             aria-label="Close updates dialog"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone-200 text-stone-600 transition hover:bg-stone-100"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone-200 text-stone-600 transition hover:bg-stone-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="rounded-xl border border-emerald-200 bg-[#F0FDF4] p-3.5">
+        <div className="rounded-xl border border-emerald-200 bg-[#F0FDF4] p-3.5 dark:border-emerald-800/70 dark:bg-slate-950/70">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#064E3B] tabular-nums">
+            <span className="text-xs font-bold text-[#064E3B] tabular-nums dark:text-emerald-300">
               {isChecking
                 ? 'Checking latest release...'
                 : hasDetectedVersion
@@ -96,7 +96,7 @@ export function SettingsModal({
               onClick={onRefreshApk}
               disabled={isChecking}
               aria-label="Check for updates"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-50 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-700 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${isChecking ? 'animate-spin' : ''}`}
@@ -105,7 +105,7 @@ export function SettingsModal({
             </button>
           </div>
 
-          <p className="mt-2 text-xs leading-relaxed text-stone-600">
+          <p className="mt-2 text-xs leading-relaxed text-stone-600 dark:text-slate-300">
             {isChecking
               ? 'Checking the latest Android package...'
               : hasDetectedVersion
@@ -118,7 +118,7 @@ export function SettingsModal({
           <button
             type="button"
             onClick={onShareApp}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3.5 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-50 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3.5 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-50 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"
           >
             <Share2 className="h-3.5 w-3.5" />
             Share App
@@ -129,7 +129,7 @@ export function SettingsModal({
             download="arabi-malayalam-studio.apk"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-semibold text-white transition hover:bg-[#047857] whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-semibold text-white transition hover:bg-[#047857] whitespace-nowrap dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             <Download className="h-3.5 w-3.5" />
             {hasDetectedVersion ? `Download v${apkInfo.version}` : 'Download APK'}

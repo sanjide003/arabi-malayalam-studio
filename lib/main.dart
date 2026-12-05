@@ -14,14 +14,29 @@ void main() {
   runApp(const ArabiMalayalamApp());
 }
 
-class ArabiMalayalamApp extends StatelessWidget {
+class ArabiMalayalamApp extends StatefulWidget {
   const ArabiMalayalamApp({super.key});
+
+  @override
+  State<ArabiMalayalamApp> createState() => _ArabiMalayalamAppState();
+}
+
+class _ArabiMalayalamAppState extends State<ArabiMalayalamApp> {
+  ThemeMode _themeMode = ThemeMode.light;
+
+  void _toggleTheme() {
+    setState(() {
+      _themeMode =
+          _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Arabi-Malayalam Studio',
       debugShowCheckedModeBanner: false,
+      themeMode: _themeMode,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -30,13 +45,33 @@ class ArabiMalayalamApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: const Color(0xFFF6F5F0),
       ),
-      home: const StudioHomePage(),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF10B981),
+          brightness: Brightness.dark,
+          surface: const Color(0xFF0F172A),
+        ),
+        scaffoldBackgroundColor: const Color(0xFF0F172A),
+      ),
+      home: StudioHomePage(
+        isDark: _themeMode == ThemeMode.dark,
+        onToggleTheme: _toggleTheme,
+      ),
     );
   }
 }
 
 class StudioHomePage extends StatefulWidget {
-  const StudioHomePage({super.key});
+  final bool isDark;
+  final VoidCallback? onToggleTheme;
+
+  const StudioHomePage({
+    super.key,
+    this.isDark = false,
+    this.onToggleTheme,
+  });
 
   @override
   State<StudioHomePage> createState() => _StudioHomePageState();
@@ -366,6 +401,43 @@ class _StudioHomePageState extends State<StudioHomePage>
     });
   }
 
+  double _lastOutputContentWidth = 280;
+
+  TextStyle _outputTextStyle(bool isDark) {
+    return GoogleFonts.amiri(
+      fontSize: _outputFontSize,
+      height: 1.5,
+      color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1C1917),
+    ).copyWith(fontFamilyFallback: const ['Noto Naskh Arabic']);
+  }
+
+  (int, int) _findWordBounds(String text, int pos) {
+    final clamped = pos.clamp(0, text.length);
+    int start = clamped;
+    while (start > 0 && !RegExp(r'\s').hasMatch(text[start - 1])) {
+      start--;
+    }
+    int end = clamped;
+    while (end < text.length && !RegExp(r'\s').hasMatch(text[end])) {
+      end++;
+    }
+    return (start, end);
+  }
+
+  String _trimTail(String text, [int maxChars = 18]) {
+    if (text.length <= maxChars) return text;
+    final tail = text.substring(text.length - maxChars);
+    final cleaned = tail.replaceFirst(RegExp(r'^\S*\s+'), '');
+    return '…${cleaned.isEmpty ? tail : cleaned}';
+  }
+
+  String _trimHead(String text, [int maxChars = 18]) {
+    if (text.length <= maxChars) return text;
+    final head = text.substring(0, maxChars);
+    final cleaned = head.replaceFirst(RegExp(r'\s+\S*$'), '');
+    return '${cleaned.isEmpty ? head : cleaned}…';
+  }
+
   void _scrollOutputToCaret(int caret, String text) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_arabiScrollController.hasClients) return;
@@ -373,9 +445,34 @@ class _StudioHomePageState extends State<StudioHomePage>
       if (maxExtent <= 0) return;
       if (caret >= text.length || text.isEmpty) {
         _arabiScrollController.jumpTo(maxExtent);
-      } else {
-        final ratio = (caret / text.length).clamp(0.0, 1.0);
-        _arabiScrollController.jumpTo((maxExtent * ratio).clamp(0.0, maxExtent));
+        return;
+      }
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: _outputTextStyle(widget.isDark),
+        ),
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.right,
+      )..layout(
+          minWidth: _lastOutputContentWidth,
+          maxWidth: _lastOutputContentWidth,
+        );
+      final lineH = painter.preferredLineHeight;
+      final caretPoint = painter.getOffsetForCaret(
+        TextPosition(
+          offset: caret.clamp(0, text.length),
+          affinity: TextAffinity.downstream,
+        ),
+        Rect.fromLTWH(0, 0, 2, lineH),
+      );
+      final viewport = _arabiScrollController.position.viewportDimension;
+      final cur = _arabiScrollController.offset;
+      if (caretPoint.dy < cur) {
+        _arabiScrollController.jumpTo(caretPoint.dy.clamp(0.0, maxExtent));
+      } else if (caretPoint.dy + lineH > cur + viewport) {
+        _arabiScrollController
+            .jumpTo((caretPoint.dy + lineH - viewport).clamp(0.0, maxExtent));
       }
     });
   }
@@ -751,13 +848,16 @@ class _StudioHomePageState extends State<StudioHomePage>
   }
 
   Widget _buildOutputCard() {
+    final isDark = widget.isDark;
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: isDark ? const Color(0xFF1E293B) : Colors.white,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE7E5E4)),
+        side: BorderSide(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE7E5E4),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
@@ -767,17 +867,27 @@ class _StudioHomePageState extends State<StudioHomePage>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Output',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF064E3B)),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: isDark
+                        ? const Color(0xFF34D399)
+                        : const Color(0xFF064E3B),
+                  ),
                 ),
                 Row(
                   children: [
                     FilledButton.icon(
-                      onPressed: () => _copyText(_arabiController.text, 'Copied to clipboard'),
+                      onPressed: () =>
+                          _copyText(_arabiController.text, 'Copied to clipboard'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF064E3B),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                        backgroundColor: isDark
+                            ? const Color(0xFF059669)
+                            : const Color(0xFF064E3B),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 2),
                         minimumSize: const Size(0, 28),
                       ),
                       icon: const Icon(Icons.copy_rounded, size: 13),
@@ -797,7 +907,16 @@ class _StudioHomePageState extends State<StudioHomePage>
                         });
                       },
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                        foregroundColor: isDark
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF44403C),
+                        side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF475569)
+                              : const Color(0xFFD6D3D1),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 2),
                         minimumSize: const Size(0, 28),
                       ),
                       child: const Text('Clear', style: TextStyle(fontSize: 11.5)),
@@ -809,11 +928,7 @@ class _StudioHomePageState extends State<StudioHomePage>
             const SizedBox(height: 4),
             LayoutBuilder(
               builder: (context, constraints) {
-                final outputStyle = GoogleFonts.notoNaskhArabic(
-                  fontSize: _outputFontSize,
-                  height: 1.5,
-                  color: const Color(0xFF1C1917),
-                );
+                final outputStyle = _outputTextStyle(isDark);
                 final text = _arabiController.text;
                 final selStart = _arabiController.selection.start;
                 final caretOffset = selStart < 0
@@ -821,6 +936,7 @@ class _StudioHomePageState extends State<StudioHomePage>
                     : selStart.clamp(0, text.length);
                 final contentWidth =
                     (constraints.maxWidth - 24).clamp(1.0, double.infinity);
+                _lastOutputContentWidth = contentWidth;
                 final painter = TextPainter(
                   text: TextSpan(
                     text: text.isEmpty ? '\u200b' : text,
@@ -844,10 +960,23 @@ class _StudioHomePageState extends State<StudioHomePage>
                 final scrollY = _arabiScrollController.hasClients
                     ? _arabiScrollController.offset
                     : 0.0;
-                final left = (11.0 + caretPoint.dx)
-                    .clamp(4.0, (constraints.maxWidth - 6.0).clamp(4.0, double.infinity));
+                final left = (11.0 + caretPoint.dx).clamp(
+                  4.0,
+                  (constraints.maxWidth - 6.0).clamp(4.0, double.infinity),
+                );
                 final top =
                     7.0 + caretPoint.dy - scrollY + (lineH - barH) / 2.0;
+
+                final (wordStart, wordEnd) =
+                    _tabIndex != 2 && text.isNotEmpty
+                        ? _findWordBounds(text, caretOffset)
+                        : (0, 0);
+                final highlightBoxes = wordStart < wordEnd
+                    ? painter.getBoxesForSelection(
+                        TextSelection(
+                            baseOffset: wordStart, extentOffset: wordEnd),
+                      )
+                    : const <TextBox>[];
 
                 return Stack(
                   children: [
@@ -884,21 +1013,68 @@ class _StudioHomePageState extends State<StudioHomePage>
                       decoration: InputDecoration(
                         hintText: 'Arabi-Malayalam output...',
                         hintTextDirection: TextDirection.ltr,
-                        hintStyle: const TextStyle(fontSize: 12),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFFA8A29E),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
                         isDense: true,
                         filled: true,
-                        fillColor: const Color(0xFFF0FDF4),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF0FDF4),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                          borderSide: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF065F46)
+                                : const Color(0xFFA7F3D0),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                          borderSide: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF065F46)
+                                : const Color(0xFFA7F3D0),
+                          ),
                         ),
                       ),
                     ),
+                    if (highlightBoxes.isNotEmpty)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ClipRect(
+                            child: Stack(
+                              children: highlightBoxes.map((box) {
+                                final boxLeft = (10.0 + box.left - 2.0)
+                                    .clamp(2.0, constraints.maxWidth - 4.0);
+                                final boxTop = 6.0 + box.top - scrollY;
+                                final boxWidth = (box.right - box.left + 4.0)
+                                    .clamp(0.0, constraints.maxWidth - boxLeft);
+                                return Positioned(
+                                  left: boxLeft,
+                                  top: boxTop,
+                                  width: boxWidth,
+                                  height: (box.bottom - box.top).clamp(0.0, 60.0),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: (isDark
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFFF59E0B))
+                                          .withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (!_arabiFocusNode.hasFocus)
                       Positioned.fill(
                         child: IgnorePointer(
@@ -911,14 +1087,17 @@ class _StudioHomePageState extends State<StudioHomePage>
                                   child: AnimatedBuilder(
                                     animation: _caretBlinkController,
                                     builder: (_, __) => Opacity(
-                                      opacity: _caretBlinkController.value > 0.45
-                                          ? 1.0
-                                          : 0.0,
+                                      opacity:
+                                          _caretBlinkController.value > 0.45
+                                              ? 1.0
+                                              : 0.0,
                                       child: Container(
                                         width: 2,
                                         height: barH,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF064E3B),
+                                          color: isDark
+                                              ? const Color(0xFF34D399)
+                                              : const Color(0xFF064E3B),
                                           borderRadius:
                                               BorderRadius.circular(1),
                                         ),
@@ -948,11 +1127,13 @@ class _StudioHomePageState extends State<StudioHomePage>
                         : value.selection.start.clamp(0, len);
                     return Text(
                       'Cursor $pos/$len',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF78716C),
-                        fontFeatures: [FontFeature.tabularFigures()],
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF78716C),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     );
                   },
@@ -998,10 +1179,11 @@ class _StudioHomePageState extends State<StudioHomePage>
     required String tooltip,
     required VoidCallback onTap,
   }) {
+    final isDark = widget.isDark;
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: const Color(0xFFFAFAF9),
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFFAFAF9),
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -1011,9 +1193,17 @@ class _StudioHomePageState extends State<StudioHomePage>
             height: 36,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE7E5E4)),
+              border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE7E5E4),
+              ),
             ),
-            child: Icon(icon, size: 17, color: const Color(0xFF44403C)),
+            child: Icon(
+              icon,
+              size: 17,
+              color:
+                  isDark ? const Color(0xFFE2E8F0) : const Color(0xFF44403C),
+            ),
           ),
         ),
       ),
@@ -1021,14 +1211,20 @@ class _StudioHomePageState extends State<StudioHomePage>
   }
 
   Widget _buildSuggestionsStrip() {
+    final isDark = widget.isDark;
     if (_suggestions.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 28,
         child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
             'No matching dictionary suggestions',
-            style: TextStyle(fontSize: 11, color: Color(0xFF78716C)),
+            style: TextStyle(
+              fontSize: 11,
+              color: isDark
+                  ? const Color(0xFF94A3B8)
+                  : const Color(0xFF78716C),
+            ),
           ),
         ),
       );
@@ -1043,16 +1239,24 @@ class _StudioHomePageState extends State<StudioHomePage>
           final sug = _suggestions[idx];
           return ActionChip(
             backgroundColor: sug.isLiveWord
-                ? const Color(0xFFFFFBEB)
+                ? (isDark ? const Color(0xFF422006) : const Color(0xFFFFFBEB))
                 : sug.isContinuation
-                    ? const Color(0xFFECFDF5)
-                    : Colors.white,
+                    ? (isDark
+                        ? const Color(0xFF064E3B)
+                        : const Color(0xFFECFDF5))
+                    : (isDark ? const Color(0xFF1E293B) : Colors.white),
             side: BorderSide(
               color: sug.isLiveWord
-                  ? const Color(0xFFFDE68A)
+                  ? (isDark
+                      ? const Color(0xFFB45309)
+                      : const Color(0xFFFDE68A))
                   : sug.isContinuation
-                      ? const Color(0xFF6EE7B7)
-                      : const Color(0xFFD6D3D1),
+                      ? (isDark
+                          ? const Color(0xFF059669)
+                          : const Color(0xFF6EE7B7))
+                      : (isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFD6D3D1)),
             ),
             visualDensity: VisualDensity.compact,
             label: Row(
@@ -1061,16 +1265,23 @@ class _StudioHomePageState extends State<StudioHomePage>
                 Text(
                   sug.arabi,
                   textDirection: TextDirection.rtl,
-                  style: GoogleFonts.notoNaskhArabic(
-                    fontSize: 16,
+                  style: GoogleFonts.amiri(
+                    fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF064E3B),
-                  ),
+                    color: isDark
+                        ? const Color(0xFF34D399)
+                        : const Color(0xFF064E3B),
+                  ).copyWith(fontFamilyFallback: const ['Noto Naskh Arabic']),
                 ),
                 const SizedBox(width: 5),
                 Text(
                   sug.manglish,
-                  style: const TextStyle(fontSize: 10, color: Color(0xFF78716C)),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF78716C),
+                  ),
                 ),
               ],
             ),
@@ -1111,7 +1322,9 @@ class _StudioHomePageState extends State<StudioHomePage>
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF064E3B),
+        backgroundColor: widget.isDark
+            ? const Color(0xFF0B1120)
+            : const Color(0xFF064E3B),
         foregroundColor: Colors.white,
         elevation: 0,
         toolbarHeight: 52,
@@ -1142,7 +1355,9 @@ class _StudioHomePageState extends State<StudioHomePage>
                 ),
                 icon: const Icon(Icons.download_rounded, size: 15),
                 label: Text(
-                  _webApkStatus?.hasApkAsset == true ? 'APK v${_webApkStatus!.version}' : 'APK',
+                  _webApkStatus?.hasApkAsset == true
+                      ? 'APK v${_webApkStatus!.version}'
+                      : 'APK',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -1150,8 +1365,21 @@ class _StudioHomePageState extends State<StudioHomePage>
           else if (_pendingUpdate != null)
             IconButton(
               tooltip: 'Install Update',
-              icon: const Icon(Icons.system_update_rounded, color: Colors.amberAccent),
+              icon: const Icon(Icons.system_update_rounded,
+                  color: Colors.amberAccent),
               onPressed: () => _showUpdateDialog(_pendingUpdate!),
+            ),
+          if (widget.onToggleTheme != null)
+            IconButton(
+              tooltip:
+                  widget.isDark ? 'Switch to light mode' : 'Switch to dark mode',
+              icon: Icon(
+                widget.isDark
+                    ? Icons.light_mode_rounded
+                    : Icons.dark_mode_rounded,
+                color: widget.isDark ? Colors.amberAccent : Colors.white,
+              ),
+              onPressed: widget.onToggleTheme,
             ),
           IconButton(
             tooltip: 'App Updates',
@@ -1224,14 +1452,85 @@ class _StudioHomePageState extends State<StudioHomePage>
     );
   }
 
+  Widget _buildSpotReviewBox(String activeInsert) {
+    final isDark = widget.isDark;
+    final beforeTail = _trimTail(_anchorBefore);
+    final afterHead = _trimHead(_anchorAfter);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? const Color(0xFF065F46) : const Color(0xFFA7F3D0),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'OUTPUT SPOT REVIEW',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color:
+                  isDark ? const Color(0xFF34D399) : const Color(0xFF064E3B),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: RichText(
+              textAlign: TextAlign.right,
+              text: TextSpan(
+                style: GoogleFonts.amiri(
+                  fontSize: 19,
+                  height: 1.45,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF57534E),
+                ).copyWith(fontFamilyFallback: const ['Noto Naskh Arabic']),
+                children: [
+                  TextSpan(text: beforeTail),
+                  TextSpan(
+                    text: activeInsert.isEmpty ? ' | ' : ' $activeInsert ',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: isDark
+                          ? const Color(0xFF6EE7B7)
+                          : const Color(0xFF064E3B),
+                      backgroundColor: (isDark
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFF59E0B))
+                          .withValues(alpha: 0.25),
+                    ),
+                  ),
+                  TextSpan(text: afterHead),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildManglishPanel() {
+    final isDark = widget.isDark;
+    final convertedInsert = ArabiMalayalamEngine.malayalamToArabi(
+      _mlPreview,
+      useFa: _useFa,
+      arabicDigits: _arabicDigits,
+    );
     return SingleChildScrollView(
       child: Card(
         elevation: 0,
-        color: Colors.white,
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFE7E5E4)),
+          side: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE7E5E4),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -1241,7 +1540,8 @@ class _StudioHomePageState extends State<StudioHomePage>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Type in Manglish', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                  const Text('Type in Manglish',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                   TextButton(
                     onPressed: () => setState(() => _showGuide = !_showGuide),
                     child: Text(_showGuide ? 'Hide Guide' : 'Typing Guide'),
@@ -1255,17 +1555,27 @@ class _StudioHomePageState extends State<StudioHomePage>
                 minLines: 2,
                 onChanged: (_) => _syncFromManglish(),
                 decoration: InputDecoration(
-                  hintText: 'Type Manglish... e.g. assalamu alaikum, ente naadu',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  hintText:
+                      'Type Manglish... e.g. assalamu alaikum, ente naadu',
+                  filled: isDark,
+                  fillColor: isDark ? const Color(0xFF0F172A) : null,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
               ),
               const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
+                  color:
+                      isDark ? const Color(0xFF0F172A) : const Color(0xFFFFFBEB),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFFB45309)
+                        : const Color(0xFFFDE68A),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -1273,39 +1583,74 @@ class _StudioHomePageState extends State<StudioHomePage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('MALAYALAM PREVIEW', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF92400E))),
+                          Text(
+                            'MALAYALAM PREVIEW',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? const Color(0xFFFCD34D)
+                                  : const Color(0xFF92400E),
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           Text(
-                            _mlPreview.isEmpty ? 'Live Malayalam preview' : _mlPreview,
+                            _mlPreview.isEmpty
+                                ? 'Live Malayalam preview'
+                                : _mlPreview,
                             style: TextStyle(
                               fontSize: 15,
-                              color: _mlPreview.isEmpty ? const Color(0xFFA8A29E) : const Color(0xFF1C1917),
+                              color: _mlPreview.isEmpty
+                                  ? (isDark
+                                      ? const Color(0xFF64748B)
+                                      : const Color(0xFFA8A29E))
+                                  : (isDark
+                                      ? const Color(0xFFF1F5F9)
+                                      : const Color(0xFF1C1917)),
                             ),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF92400E)),
-                      onPressed: () => _copyText(_mlPreview, 'Copied Malayalam preview'),
+                      icon: Icon(
+                        Icons.copy_rounded,
+                        size: 18,
+                        color: isDark
+                            ? const Color(0xFFFCD34D)
+                            : const Color(0xFF92400E),
+                      ),
+                      onPressed: () =>
+                          _copyText(_mlPreview, 'Copied Malayalam preview'),
                     ),
                   ],
                 ),
               ),
+              if (_arabiController.text.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _buildSpotReviewBox(convertedInsert),
+              ],
               if (_showGuide) ...[
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFAFAF9),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFFAFAF9),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE7E5E4)),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE7E5E4),
+                    ),
                   ),
                   child: const Text(
                     'a/aa (അ/ആ) • i/ee (ഇ/ഈ) • u/oo (ഉ/ഊ) • e/E (എ/ഏ) • o/O (ഒ/ഓ)\n'
                     'kh/gh/chh (ഖ/ഘ/ഛ) • T/D/N (ട/ഡ/ണ) • th/dh/bh (ത/ധ/ഭ)\n'
                     'ng/nj/zh (ങ/ഞ/ഴ) • sh/Sh (ശ/ഷ) • L/R/tt (ള/റ/റ്റ) • nt/ksh (ന്റ/ക്ഷ) • H (ഃ)',
-                    style: TextStyle(fontSize: 11, fontFamily: 'monospace', height: 1.5),
+                    style: TextStyle(
+                        fontSize: 11, fontFamily: 'monospace', height: 1.5),
                   ),
                 ),
               ],
@@ -1317,20 +1662,29 @@ class _StudioHomePageState extends State<StudioHomePage>
   }
 
   Widget _buildMalayalamPanel() {
+    final isDark = widget.isDark;
+    final convertedInsert = ArabiMalayalamEngine.malayalamToArabi(
+      _malayalamController.text,
+      useFa: _useFa,
+      arabicDigits: _arabicDigits,
+    );
     return SingleChildScrollView(
       child: Card(
         elevation: 0,
-        color: Colors.white,
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFE7E5E4)),
+          side: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE7E5E4),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Type or Paste Malayalam', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+              const Text('Type or Paste Malayalam',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               TextField(
                 controller: _malayalamController,
@@ -1340,9 +1694,16 @@ class _StudioHomePageState extends State<StudioHomePage>
                 onChanged: (_) => _syncFromMalayalam(),
                 decoration: InputDecoration(
                   hintText: 'Type or paste Malayalam text here...',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  filled: isDark,
+                  fillColor: isDark ? const Color(0xFF0F172A) : null,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
               ),
+              if (_arabiController.text.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _buildSpotReviewBox(convertedInsert),
+              ],
             ],
           ),
         ),

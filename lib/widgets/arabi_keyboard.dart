@@ -181,19 +181,22 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final symbolRows = widget.arabicDigits
         ? [_arabicNumberRow, _englishNumberRow, ..._symbolPunctRows]
-        : [ _englishNumberRow, _arabicNumberRow, ..._symbolPunctRows];
+        : [_englishNumberRow, _arabicNumberRow, ..._symbolPunctRows];
 
     final rows = _layer == _KeyboardLayer.letters ? _fullLetterRows : symbolRows;
 
     return SingleChildScrollView(
       child: Card(
         elevation: 0,
-        color: Colors.white,
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFE7E5E4)),
+          side: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE7E5E4),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(7),
@@ -207,17 +210,23 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                     _layer == _KeyboardLayer.letters
                         ? 'അറബി-മലയാളം കീബോർഡ്'
                         : 'അക്കങ്ങളും ചിഹ്നങ്ങളും (٠-٩ · 0-9)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF44403C),
+                      color: isDark
+                          ? const Color(0xFFE2E8F0)
+                          : const Color(0xFF44403C),
                     ),
                   ),
                   FilledButton.tonal(
                     onPressed: widget.onBackspace,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFEE2E2),
-                      foregroundColor: const Color(0xFF991B1B),
+                      backgroundColor: isDark
+                          ? const Color(0xFF450A0A)
+                          : const Color(0xFFFEE2E2),
+                      foregroundColor: isDark
+                          ? const Color(0xFFFCA5A5)
+                          : const Color(0xFF991B1B),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       minimumSize: const Size(44, 32),
                     ),
@@ -260,17 +269,29 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                                       const EdgeInsets.symmetric(vertical: 3),
                                   decoration: BoxDecoration(
                                     color: isVowel
-                                        ? const Color(0xFFFFFBEB)
+                                        ? (isDark
+                                            ? const Color(0xFF422006)
+                                            : const Color(0xFFFFFBEB))
                                         : isNum
-                                            ? const Color(0xFFECFDF5)
-                                            : const Color(0xFFFAFAF9),
+                                            ? (isDark
+                                                ? const Color(0xFF064E3B)
+                                                : const Color(0xFFECFDF5))
+                                            : (isDark
+                                                ? const Color(0xFF1E293B)
+                                                : const Color(0xFFFAFAF9)),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
                                       color: isVowel
-                                          ? const Color(0xFFFDE68A)
+                                          ? (isDark
+                                              ? const Color(0xFFB45309)
+                                              : const Color(0xFFFDE68A))
                                           : isNum
-                                              ? const Color(0xFFA7F3D0)
-                                              : const Color(0xFFE7E5E4),
+                                              ? (isDark
+                                                  ? const Color(0xFF059669)
+                                                  : const Color(0xFFA7F3D0))
+                                              : (isDark
+                                                  ? const Color(0xFF334155)
+                                                  : const Color(0xFFE7E5E4)),
                                     ),
                                   ),
                                   child: Column(
@@ -279,24 +300,38 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                                       Text(
                                         k.label,
                                         style: isArabicScript
-                                            ? GoogleFonts.notoNaskhArabic(
-                                                fontSize: 16,
+                                            ? GoogleFonts.amiri(
+                                                fontSize: 17,
                                                 fontWeight: isVowel || isNum
                                                     ? FontWeight.bold
                                                     : FontWeight.normal,
                                                 color: isVowel
-                                                    ? const Color(0xFF78350F)
+                                                    ? (isDark
+                                                        ? const Color(0xFFFDE68A)
+                                                        : const Color(0xFF78350F))
                                                     : isNum
-                                                        ? const Color(0xFF064E3B)
-                                                        : const Color(0xFF1C1917),
+                                                        ? (isDark
+                                                            ? const Color(0xFF6EE7B7)
+                                                            : const Color(0xFF064E3B))
+                                                        : (isDark
+                                                            ? const Color(0xFFF1F5F9)
+                                                            : const Color(0xFF1C1917)),
                                                 height: 1.15,
+                                              ).copyWith(
+                                                fontFamilyFallback: const [
+                                                  'Noto Naskh Arabic'
+                                                ],
                                               )
                                             : TextStyle(
                                                 fontSize: 13.5,
                                                 fontWeight: FontWeight.w600,
                                                 color: isNum
-                                                    ? const Color(0xFF064E3B)
-                                                    : const Color(0xFF1C1917),
+                                                    ? (isDark
+                                                        ? const Color(0xFF6EE7B7)
+                                                        : const Color(0xFF064E3B))
+                                                    : (isDark
+                                                        ? const Color(0xFFF1F5F9)
+                                                        : const Color(0xFF1C1917)),
                                                 height: 1.25,
                                               ),
                                       ),
@@ -307,10 +342,16 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                                         style: TextStyle(
                                           fontSize: 8.5,
                                           color: isVowel
-                                              ? const Color(0xFFB45309)
+                                              ? (isDark
+                                                  ? const Color(0xFFFCD34D)
+                                                  : const Color(0xFFB45309))
                                               : isNum
-                                                  ? const Color(0xFF047857)
-                                                  : const Color(0xFF57534E),
+                                                  ? (isDark
+                                                      ? const Color(0xFF34D399)
+                                                      : const Color(0xFF047857))
+                                                  : (isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : const Color(0xFF57534E)),
                                           height: 1.1,
                                         ),
                                       ),
@@ -339,11 +380,17 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                       }),
                       style: FilledButton.styleFrom(
                         backgroundColor: _layer == _KeyboardLayer.symbols
-                            ? const Color(0xFF064E3B)
-                            : const Color(0xFFFEF3C7),
+                            ? (isDark
+                                ? const Color(0xFF059669)
+                                : const Color(0xFF064E3B))
+                            : (isDark
+                                ? const Color(0xFF422006)
+                                : const Color(0xFFFEF3C7)),
                         foregroundColor: _layer == _KeyboardLayer.symbols
                             ? Colors.white
-                            : const Color(0xFF78350F),
+                            : (isDark
+                                ? const Color(0xFFFDE68A)
+                                : const Color(0xFF78350F)),
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 42),
                       ),
@@ -362,12 +409,22 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                     child: OutlinedButton(
                       onPressed: () => widget.onInsert('،'),
                       style: OutlinedButton.styleFrom(
+                        foregroundColor: isDark
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF1C1917),
+                        side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFD6D3D1),
+                        ),
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 42),
                       ),
                       child: Text(
                         '،',
-                        style: GoogleFonts.notoNaskhArabic(fontSize: 18),
+                        style: GoogleFonts.amiri(fontSize: 18).copyWith(
+                          fontFamilyFallback: const ['Noto Naskh Arabic'],
+                        ),
                       ),
                     ),
                   ),
@@ -377,8 +434,12 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                     child: FilledButton.tonal(
                       onPressed: () => widget.onInsert(' '),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFECFDF5),
-                        foregroundColor: const Color(0xFF064E3B),
+                        backgroundColor: isDark
+                            ? const Color(0xFF064E3B)
+                            : const Color(0xFFECFDF5),
+                        foregroundColor: isDark
+                            ? const Color(0xFF6EE7B7)
+                            : const Color(0xFF064E3B),
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 42),
                       ),
@@ -391,6 +452,14 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                     child: OutlinedButton(
                       onPressed: () => widget.onInsert('.'),
                       style: OutlinedButton.styleFrom(
+                        foregroundColor: isDark
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF1C1917),
+                        side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFD6D3D1),
+                        ),
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 42),
                       ),
@@ -406,12 +475,22 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                     child: OutlinedButton(
                       onPressed: () => widget.onInsert('؟'),
                       style: OutlinedButton.styleFrom(
+                        foregroundColor: isDark
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF1C1917),
+                        side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFD6D3D1),
+                        ),
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 42),
                       ),
                       child: Text(
                         '؟',
-                        style: GoogleFonts.notoNaskhArabic(fontSize: 16),
+                        style: GoogleFonts.amiri(fontSize: 16).copyWith(
+                          fontFamilyFallback: const ['Noto Naskh Arabic'],
+                        ),
                       ),
                     ),
                   ),
@@ -421,7 +500,9 @@ class _ArabiKeyboardState extends State<ArabiKeyboard> {
                     child: FilledButton(
                       onPressed: () => widget.onInsert('\n'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF064E3B),
+                        backgroundColor: isDark
+                            ? const Color(0xFF059669)
+                            : const Color(0xFF064E3B),
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 42),
                       ),

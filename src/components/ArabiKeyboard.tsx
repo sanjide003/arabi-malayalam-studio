@@ -188,9 +188,9 @@ export function ArabiKeyboard({
   const rows = layer === 'letters' ? FULL_LETTER_ROWS : symbolRows;
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-2 shadow-xs sm:p-3">
+    <section className="rounded-2xl border border-stone-200 bg-white p-2 shadow-xs sm:p-3 dark:border-slate-800 dark:bg-slate-900">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-stone-700">
+        <span className="text-xs font-semibold text-stone-700 dark:text-slate-200">
           {layer === 'letters'
             ? 'അറബി-മലയാളം കീബോർഡ്'
             : 'അക്കങ്ങളും ചിഹ്നങ്ങളും (٠-٩ · 0-9)'}
@@ -200,7 +200,7 @@ export function ArabiKeyboard({
           aria-label="Backspace"
           onMouseDown={(e) => e.preventDefault()}
           onClick={onBackspace}
-          className="flex min-h-[34px] min-w-[44px] items-center justify-center rounded-xl border border-red-200 bg-red-100 px-2.5 text-red-900 transition hover:bg-red-200 active:scale-95"
+          className="flex min-h-[34px] min-w-[44px] items-center justify-center rounded-xl border border-red-200 bg-red-100 px-2.5 text-red-900 transition hover:bg-red-200 active:scale-95 dark:border-red-900/60 dark:bg-red-950/70 dark:text-red-200 dark:hover:bg-red-900/60"
         >
           <Delete className="h-4 w-4" />
         </button>
@@ -233,10 +233,10 @@ export function ArabiKeyboard({
                     onClick={() => onInsert(k.char)}
                     className={`flex min-h-[42px] min-w-0 flex-col items-center justify-center rounded-lg border px-0.5 py-0.5 select-none transition active:scale-95 sm:min-h-[46px] ${
                       isVowel
-                        ? 'border-amber-200 bg-amber-50 hover:border-amber-300 hover:bg-amber-100'
+                        ? 'border-amber-200 bg-amber-50 hover:border-amber-300 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/45 dark:hover:bg-amber-900/50'
                         : isNum
-                          ? 'border-emerald-200 bg-emerald-50/70 hover:border-emerald-300 hover:bg-emerald-100/70'
-                          : 'border-stone-200 bg-stone-50 hover:border-emerald-300 hover:bg-emerald-50/60 active:bg-emerald-100'
+                          ? 'border-emerald-200 bg-emerald-50/70 hover:border-emerald-300 hover:bg-emerald-100/70 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/55'
+                          : 'border-stone-200 bg-stone-50 hover:border-emerald-300 hover:bg-emerald-50/60 active:bg-emerald-100 dark:border-slate-700/80 dark:bg-slate-800 dark:hover:border-emerald-600/60 dark:hover:bg-slate-700'
                     }`}
                   >
                     <span
@@ -244,17 +244,23 @@ export function ArabiKeyboard({
                         isArabicScript
                           ? 'font-arabi text-[15px] sm:text-lg'
                           : 'text-[13px] font-semibold tabular-nums sm:text-sm'
-                      } ${isVowel ? 'font-bold text-amber-950' : isNum ? 'font-bold text-[#064E3B]' : 'text-stone-900'}`}
+                      } ${
+                        isVowel
+                          ? 'font-bold text-amber-950 dark:text-amber-200'
+                          : isNum
+                            ? 'font-bold text-[#064E3B] dark:text-emerald-300'
+                            : 'text-stone-900 dark:text-slate-100'
+                      }`}
                     >
                       {k.label}
                     </span>
                     <span
                       className={`max-w-full truncate text-[8px] leading-tight sm:text-[9px] ${
                         isVowel
-                          ? 'font-medium text-amber-800'
+                          ? 'font-medium text-amber-800 dark:text-amber-300/90'
                           : isNum
-                            ? 'font-medium text-emerald-700 tabular-nums'
-                            : 'text-stone-600'
+                            ? 'font-medium text-emerald-700 tabular-nums dark:text-emerald-300/90'
+                            : 'text-stone-600 dark:text-slate-400'
                       }`}
                     >
                       {k.hint}
@@ -277,8 +283,8 @@ export function ArabiKeyboard({
           }
           className={`flex min-h-[44px] flex-[1.7] items-center justify-center rounded-xl border px-1.5 text-xs font-bold transition active:scale-95 whitespace-nowrap ${
             layer === 'symbols'
-              ? 'border-[#064E3B] bg-[#064E3B] text-white'
-              : 'border-amber-300 bg-amber-100 text-amber-950 hover:bg-amber-200'
+              ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-emerald-600 dark:bg-emerald-600'
+              : 'border-amber-300 bg-amber-100 text-amber-950 hover:bg-amber-200 dark:border-amber-700/70 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/60'
           }`}
         >
           {layer === 'letters' ? '?123' : 'അ/ع'}
@@ -289,7 +295,7 @@ export function ArabiKeyboard({
           aria-label="Arabic comma"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onInsert('،')}
-          className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white font-arabi text-lg text-stone-800 transition hover:bg-stone-50 active:scale-95"
+          className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white font-arabi text-lg text-stone-800 transition hover:bg-stone-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
         >
           ،
         </button>
@@ -298,7 +304,7 @@ export function ArabiKeyboard({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onInsert(' ')}
-          className="flex min-h-[44px] flex-[3.6] items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-100 active:scale-95"
+          className="flex min-h-[44px] flex-[3.6] items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-100 active:scale-95 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
         >
           സ്പേസ്
         </button>
@@ -308,7 +314,7 @@ export function ArabiKeyboard({
           aria-label="Period"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onInsert('.')}
-          className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white text-base font-bold text-stone-800 transition hover:bg-stone-50 active:scale-95"
+          className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white text-base font-bold text-stone-800 transition hover:bg-stone-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
         >
           .
         </button>
@@ -318,7 +324,7 @@ export function ArabiKeyboard({
           aria-label="Arabic question mark"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onInsert('؟')}
-          className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white font-arabi text-base text-stone-800 transition hover:bg-stone-50 active:scale-95"
+          className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white font-arabi text-base text-stone-800 transition hover:bg-stone-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
         >
           ؟
         </button>
@@ -328,7 +334,7 @@ export function ArabiKeyboard({
           aria-label="Enter"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onInsert('\n')}
-          className="flex min-h-[44px] flex-[1.5] items-center justify-center rounded-xl bg-[#064E3B] text-white transition hover:bg-[#047857] active:scale-95"
+          className="flex min-h-[44px] flex-[1.5] items-center justify-center rounded-xl bg-[#064E3B] text-white transition hover:bg-[#047857] active:scale-95 dark:bg-emerald-600 dark:hover:bg-emerald-500"
         >
           <CornerDownLeft className="h-4 w-4" />
         </button>
