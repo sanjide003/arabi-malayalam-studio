@@ -63,6 +63,59 @@ const TABS: ReadonlyArray<{ id: StudioTab; label: string }> = [
   { id: 'keyboard', label: 'Keyboard' },
 ];
 
+const COMBINING_MARK_RE = /[\u064B-\u065F\u0670\u06D6-\u06ED\u0300-\u036F]/;
+const LTR_CHAR_RE = /[A-Za-z0-9\u0660-\u0669\u06F0-\u06F9]/;
+
+function firstNonEmptyRect(rects: DOMRectList): DOMRect | null {
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    if (r.height > 0 || r.width > 0) return r;
+  }
+  return rects.length > 0 ? rects[0] : null;
+}
+
+function lastNonEmptyRect(rects: DOMRectList): DOMRect | null {
+  for (let i = rects.length - 1; i >= 0; i--) {
+    const r = rects[i];
+    if (r.height > 0 || r.width > 0) return r;
+  }
+  return rects.length > 0 ? rects[rects.length - 1] : null;
+}
+
+function findClusterStart(text: string, end: number): number {
+  let start = Math.max(0, end - 1);
+  while (start > 0 && COMBINING_MARK_RE.test(text[start])) {
+    start -= 1;
+  }
+  if (
+    start > 0 &&
+    text.charCodeAt(start) >= 0xdc00 &&
+    text.charCodeAt(start) <= 0xdfff &&
+    text.charCodeAt(start - 1) >= 0xd800 &&
+    text.charCodeAt(start - 1) <= 0xdbff
+  ) {
+    start -= 1;
+  }
+  return start;
+}
+
+function findClusterEnd(text: string, start: number): number {
+  let end = Math.min(text.length, start + 1);
+  if (
+    start < text.length - 1 &&
+    text.charCodeAt(start) >= 0xd800 &&
+    text.charCodeAt(start) <= 0xdbff &&
+    text.charCodeAt(start + 1) >= 0xdc00 &&
+    text.charCodeAt(start + 1) <= 0xdfff
+  ) {
+    end = Math.min(text.length, start + 2);
+  }
+  while (end < text.length && COMBINING_MARK_RE.test(text[end])) {
+    end += 1;
+  }
+  return end;
+}
+
 export function App() {
   const [activeTab, setActiveTab] = useState<StudioTab>('manglish');
 
@@ -178,9 +231,8 @@ export function App() {
         if (!el) return;
 
         const style = window.getComputedStyle(el);
-        const borderLeft = parseFloat(style.borderLeftWidth) || 0;
-        const borderTop = parseFloat(style.borderTopWidth) || 0;
         const paddingTop = parseFloat(style.paddingTop) || 6;
+        const paddingRight = parseFloat(style.paddingRight) || 10;
         const paddingBottom = parseFloat(style.paddingBottom) || 6;
         const clampedCaret = Math.max(0, Math.min(caret, nextText.length));
 
@@ -192,43 +244,135 @@ export function App() {
         mirror.style.left = '0px';
         mirror.style.boxSizing = 'border-box';
         mirror.style.width = `${el.clientWidth}px`;
-        mirror.style.padding = style.padding;
+        mirror.style.border = '0px solid transparent';
+        mirror.style.paddingTop = style.paddingTop;
+        mirror.style.paddingRight = style.paddingRight;
+        mirror.style.paddingBottom = style.paddingBottom;
+        mirror.style.paddingLeft = style.paddingLeft;
         mirror.style.fontFamily = style.fontFamily;
         mirror.style.fontSize = style.fontSize;
         mirror.style.fontWeight = style.fontWeight;
+        mirror.style.fontStyle = style.fontStyle;
+        mirror.style.fontKerning = style.fontKerning;
+        mirror.style.fontVariantLigatures = style.fontVariantLigatures;
         mirror.style.lineHeight = style.lineHeight;
         mirror.style.letterSpacing = style.letterSpacing;
+        mirror.style.wordSpacing = style.wordSpacing;
         mirror.style.direction = 'rtl';
         mirror.style.textAlign = 'right';
         mirror.style.whiteSpace = 'pre-wrap';
-        mirror.style.wordBreak = 'break-word';
-        mirror.style.overflowWrap = 'break-word';
+        mirror.style.overflowWrap = style.overflowWrap || 'break-word';
+        mirror.style.wordBreak = style.wordBreak || 'normal';
 
-        const beforeText = nextText.slice(0, clampedCaret);
-        const afterText = nextText.slice(clampedCaret);
-        if (beforeText) {
-          mirror.appendChild(document.createTextNode(beforeText));
+        const isEmptyText = nextText.length === 0;
+        const isOnEmptyLine =
+          !isEmptyText &&
+          ((clampedCaret === 0 && nextText[0] === '\n') ||
+            (clampedCaret > 0 &&
+              nextText[clampedCaret - 1] === '\n' &&
+              (clampedCaret === nextText.length ||
+                nextText[clampedCaret] === '\n')));
+        const isAfterTrailingSpace =
+          !isEmptyText &&
+          clampedCaret === nextText.length &&
+          /[^\S\n]$/.test(nextText);
+
+        let displayText = nextText;
+        let caretTargetOffset = clampedCaret;
+
+        if (isEmptyText) {
+          displayText = '\u200b';
+          caretTargetOffset = 0;
+        } else if (isOnEmptyLine) {
+          displayText =
+            nextText.slice(0, clampedCaret) +
+            '\u200b' +
+            nextText.slice(clampedCaret);
+        } else if (/[\s\n]$/.test(nextText)) {
+          displayText = `${nextText}\u200b`;
         }
-        const marker = document.createElement('span');
-        marker.style.display = 'inline-block';
-        marker.style.width = '0px';
-        marker.textContent = '\u200b';
-        mirror.appendChild(marker);
-        if (afterText) {
-          mirror.appendChild(document.createTextNode(afterText));
-        }
+
+        const textNode = document.createTextNode(displayText);
+        mirror.appendChild(textNode);
         document.body.appendChild(mirror);
 
         const mirrorRect = mirror.getBoundingClientRect();
-        const markerRect = marker.getBoundingClientRect();
-        const rawLeft = markerRect.left - mirrorRect.left;
-        const rawTop = markerRect.top - mirrorRect.top;
+        const range = document.createRange();
+        let rawLeft = Math.max(0, el.clientWidth - paddingRight);
+        let rawTop = paddingTop;
+        let lineHeight =
+          parseFloat(style.lineHeight) || OUTPUT_FONT_SIZE * 1.5;
+
+        if (isEmptyText || isOnEmptyLine || isAfterTrailingSpace) {
+          range.setStart(textNode, caretTargetOffset);
+          range.setEnd(textNode, caretTargetOffset + 1);
+          const rect =
+            firstNonEmptyRect(range.getClientRects()) ||
+            range.getBoundingClientRect();
+          if (rect && rect.height > 0) {
+            rawLeft = rect.right - mirrorRect.left;
+            rawTop = rect.top - mirrorRect.top;
+            lineHeight = rect.height;
+          }
+        } else if (
+          clampedCaret < nextText.length &&
+          (clampedCaret === 0 ||
+            nextText[clampedCaret - 1] === '\n' ||
+            (nextText[clampedCaret - 1] === ' ' &&
+              nextText[clampedCaret] !== ' '))
+        ) {
+          const clusterEnd = findClusterEnd(nextText, clampedCaret);
+          range.setStart(textNode, clampedCaret);
+          range.setEnd(textNode, clusterEnd);
+          const rect =
+            firstNonEmptyRect(range.getClientRects()) ||
+            range.getBoundingClientRect();
+          if (rect && rect.height > 0) {
+            const isLtr = LTR_CHAR_RE.test(nextText[clampedCaret]);
+            rawLeft = (isLtr ? rect.left : rect.right) - mirrorRect.left;
+            rawTop = rect.top - mirrorRect.top;
+            lineHeight = rect.height;
+          }
+        } else if (
+          clampedCaret < nextText.length &&
+          COMBINING_MARK_RE.test(nextText[clampedCaret])
+        ) {
+          const clusterStart = findClusterStart(nextText, clampedCaret);
+          const clusterEnd = findClusterEnd(nextText, clusterStart);
+          range.setStart(textNode, clusterStart);
+          range.setEnd(textNode, clusterEnd);
+          const clusterRect =
+            lastNonEmptyRect(range.getClientRects()) ||
+            range.getBoundingClientRect();
+          if (clusterRect && clusterRect.height > 0) {
+            const isLtr = LTR_CHAR_RE.test(nextText[clusterStart]);
+            rawLeft =
+              (isLtr ? clusterRect.right : clusterRect.left) -
+              mirrorRect.left;
+            rawTop = clusterRect.top - mirrorRect.top;
+            lineHeight = clusterRect.height;
+          }
+        } else if (clampedCaret > 0) {
+          const clusterStart = findClusterStart(nextText, clampedCaret);
+          range.setStart(textNode, clusterStart);
+          range.setEnd(textNode, clampedCaret);
+          const rect =
+            lastNonEmptyRect(range.getClientRects()) ||
+            range.getBoundingClientRect();
+          if (rect && rect.height > 0) {
+            const isLtr = LTR_CHAR_RE.test(nextText[clusterStart]);
+            rawLeft = (isLtr ? rect.right : rect.left) - mirrorRect.left;
+            rawTop = rect.top - mirrorRect.top;
+            lineHeight = rect.height;
+          }
+        }
+
+        document.body.removeChild(mirror);
+
         const caretHeight = Math.max(
           20,
-          Math.round(markerRect.height * 0.86 || OUTPUT_FONT_SIZE * 1.25),
+          Math.round(lineHeight * 0.86 || OUTPUT_FONT_SIZE * 1.25),
         );
-        const lineHeight = markerRect.height || OUTPUT_FONT_SIZE * 1.5;
-        document.body.removeChild(mirror);
 
         if (shouldAutoScroll) {
           if (clampedCaret >= nextText.length) {
@@ -246,15 +390,20 @@ export function App() {
           }
         }
 
+        const clientLeft = el.clientLeft || 1;
+        const clientTop = el.clientTop || 1;
         const top =
-          borderTop + rawTop + Math.max(0, (lineHeight - caretHeight) / 2) - el.scrollTop;
+          clientTop +
+          rawTop +
+          Math.max(0, (lineHeight - caretHeight) / 2) -
+          el.scrollTop;
         const left = Math.max(
-          borderLeft + 4,
-          Math.min(borderLeft + el.clientWidth - 4, borderLeft + rawLeft),
+          clientLeft + 4,
+          Math.min(clientLeft + el.clientWidth - 4, clientLeft + rawLeft),
         );
         const visible =
-          top + caretHeight > borderTop + 2 &&
-          top < borderTop + el.clientHeight - 2;
+          top + caretHeight > clientTop + 2 &&
+          top < clientTop + el.clientHeight - 2;
 
         setCaretRect({ left, top, height: caretHeight, visible });
       });
@@ -269,13 +418,22 @@ export function App() {
 
   useEffect(() => {
     const el = outputRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => {
+    if (!el) return;
+    const resync = () => {
       const { caretPos: c, arabiText: t } = caretSyncRef.current;
       syncOutputCaretVisuals(c, t, false);
+    };
+    const ro =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resync) : null;
+    ro?.observe(el);
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) resync();
     });
-    ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+    };
   }, [syncOutputCaretVisuals]);
 
   const syncCaretFromOutput = () => {
@@ -285,6 +443,16 @@ export function App() {
     const end = el.selectionEnd ?? arabiText.length;
     selectionRef.current = { start, end };
     setCaretPos(start);
+    if (
+      activeTab !== 'keyboard' &&
+      start === end &&
+      document.activeElement === el
+    ) {
+      setDraftAnchor({
+        before: arabiText.slice(0, start),
+        after: arabiText.slice(start),
+      });
+    }
   };
 
   const handleOutputClick = () => {
@@ -294,6 +462,7 @@ export function App() {
     const end = el.selectionEnd ?? arabiText.length;
     selectionRef.current = { start, end };
     setCaretPos(start);
+    syncOutputCaretVisuals(start, arabiText, false);
 
     if (activeTab !== 'keyboard' && start === end) {
       setDraftAnchor({
@@ -632,7 +801,11 @@ export function App() {
                   inputMode={activeTab === 'keyboard' ? 'none' : undefined}
                   value={arabiText}
                   onFocus={() => setOutputFocused(true)}
-                  onBlur={() => setOutputFocused(false)}
+                  onBlur={() => {
+                    setOutputFocused(false);
+                    const { caretPos: c, arabiText: t } = caretSyncRef.current;
+                    syncOutputCaretVisuals(c, t, false);
+                  }}
                   onScroll={() =>
                     syncOutputCaretVisuals(caretPos, arabiText, false)
                   }

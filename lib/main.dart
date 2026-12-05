@@ -80,6 +80,7 @@ class _StudioHomePageState extends State<StudioHomePage>
     )..repeat(reverse: true);
     _arabiFocusNode.addListener(_onCaretViewChanged);
     _arabiScrollController.addListener(_onCaretViewChanged);
+    _arabiController.addListener(_onCaretViewChanged);
     _refreshSuggestions();
     _checkUpdatesSilently();
   }
@@ -89,6 +90,7 @@ class _StudioHomePageState extends State<StudioHomePage>
     _caretBlinkController.dispose();
     _arabiFocusNode.removeListener(_onCaretViewChanged);
     _arabiScrollController.removeListener(_onCaretViewChanged);
+    _arabiController.removeListener(_onCaretViewChanged);
     _arabiFocusNode.dispose();
     _manglishFocusNode.dispose();
     _malayalamFocusNode.dispose();
@@ -818,7 +820,7 @@ class _StudioHomePageState extends State<StudioHomePage>
                     ? text.length
                     : selStart.clamp(0, text.length);
                 final contentWidth =
-                    (constraints.maxWidth - 22).clamp(1.0, double.infinity);
+                    (constraints.maxWidth - 24).clamp(1.0, double.infinity);
                 final painter = TextPainter(
                   text: TextSpan(
                     text: text.isEmpty ? '\u200b' : text,
@@ -828,18 +830,21 @@ class _StudioHomePageState extends State<StudioHomePage>
                   textAlign: TextAlign.right,
                 )..layout(minWidth: contentWidth, maxWidth: contentWidth);
 
+                final lineH = painter.preferredLineHeight;
+                final barH = (lineH * 0.82).clamp(18.0, 32.0);
                 final caretPoint = text.isEmpty
                     ? Offset(contentWidth, 0)
                     : painter.getOffsetForCaret(
-                        TextPosition(offset: caretOffset),
-                        Rect.zero,
+                        TextPosition(
+                          offset: caretOffset,
+                          affinity: TextAffinity.downstream,
+                        ),
+                        Rect.fromLTWH(0, 0, 2, lineH),
                       );
                 final scrollY = _arabiScrollController.hasClients
                     ? _arabiScrollController.offset
                     : 0.0;
-                final lineH = painter.preferredLineHeight;
-                final barH = (lineH * 0.82).clamp(18.0, 32.0);
-                final left = (11.0 + caretPoint.dx - 1.0)
+                final left = (11.0 + caretPoint.dx)
                     .clamp(4.0, (constraints.maxWidth - 6.0).clamp(4.0, double.infinity));
                 final top =
                     7.0 + caretPoint.dy - scrollY + (lineH - barH) / 2.0;
