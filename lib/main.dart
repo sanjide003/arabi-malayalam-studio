@@ -42,7 +42,8 @@ class StudioHomePage extends StatefulWidget {
   State<StudioHomePage> createState() => _StudioHomePageState();
 }
 
-class _StudioHomePageState extends State<StudioHomePage> {
+class _StudioHomePageState extends State<StudioHomePage>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _arabiController = TextEditingController();
   final TextEditingController _manglishController = TextEditingController();
   final TextEditingController _malayalamController = TextEditingController();
@@ -50,6 +51,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final FocusNode _arabiFocusNode = FocusNode();
   final FocusNode _manglishFocusNode = FocusNode();
   final FocusNode _malayalamFocusNode = FocusNode();
+  late final AnimationController _caretBlinkController;
 
   static const double _outputFontSize = 22;
   static const bool _useFa = false;
@@ -65,15 +67,28 @@ class _StudioHomePageState extends State<StudioHomePage> {
   AppUpdateInfo? _pendingUpdate;
   AppUpdateInfo? _webApkStatus;
 
+  void _onCaretViewChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _caretBlinkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 530),
+    )..repeat(reverse: true);
+    _arabiFocusNode.addListener(_onCaretViewChanged);
+    _arabiScrollController.addListener(_onCaretViewChanged);
     _refreshSuggestions();
     _checkUpdatesSilently();
   }
 
   @override
   void dispose() {
+    _caretBlinkController.dispose();
+    _arabiFocusNode.removeListener(_onCaretViewChanged);
+    _arabiScrollController.removeListener(_onCaretViewChanged);
     _arabiFocusNode.dispose();
     _manglishFocusNode.dispose();
     _malayalamFocusNode.dispose();
@@ -106,9 +121,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
         errorBuilder: (_, __, ___) => Container(
           width: size,
           height: size,
-          color: const Color(0xFF064E3B),
+          color: const Color(0xFF023B68),
           alignment: Alignment.center,
-          child: const Icon(Icons.edit_note_rounded, color: Color(0xFFFCD34D), size: 20),
+          child: const Icon(Icons.menu_book_rounded, color: Color(0xFF38BDF8), size: 20),
         ),
       ),
     );
@@ -790,57 +805,130 @@ class _StudioHomePageState extends State<StudioHomePage> {
               ],
             ),
             const SizedBox(height: 4),
-            TextField(
-              controller: _arabiController,
-              scrollController: _arabiScrollController,
-              focusNode: _arabiFocusNode,
-              readOnly: _tabIndex != 2,
-              showCursor: true,
-              keyboardType: TextInputType.none,
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.right,
-              maxLines: 2,
-              minLines: 1,
-              onTap: _handleOutputTap,
-              onChanged: (val) {
-                final selPos = _arabiController.selection.start < 0
-                    ? val.length
-                    : _arabiController.selection.start;
-                setState(() {
-                  _anchorBefore = val.substring(0, selPos);
-                  _anchorAfter = val.substring(selPos);
-                  if (_tabIndex == 0) {
-                    _manglishController.clear();
-                    _mlPreview = '';
-                  } else if (_tabIndex == 1) {
-                    _malayalamController.clear();
-                  }
-                  _refreshSuggestions();
-                });
-                _scrollOutputToCaret(selPos, val);
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final outputStyle = GoogleFonts.notoNaskhArabic(
+                  fontSize: _outputFontSize,
+                  height: 1.5,
+                  color: const Color(0xFF1C1917),
+                );
+                final text = _arabiController.text;
+                final selStart = _arabiController.selection.start;
+                final caretOffset = selStart < 0
+                    ? text.length
+                    : selStart.clamp(0, text.length);
+                final contentWidth =
+                    (constraints.maxWidth - 22).clamp(1.0, double.infinity);
+                final painter = TextPainter(
+                  text: TextSpan(
+                    text: text.isEmpty ? '\u200b' : text,
+                    style: outputStyle,
+                  ),
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.right,
+                )..layout(minWidth: contentWidth, maxWidth: contentWidth);
+
+                final caretPoint = text.isEmpty
+                    ? Offset(contentWidth, 0)
+                    : painter.getOffsetForCaret(
+                        TextPosition(offset: caretOffset),
+                        Rect.zero,
+                      );
+                final scrollY = _arabiScrollController.hasClients
+                    ? _arabiScrollController.offset
+                    : 0.0;
+                final lineH = painter.preferredLineHeight;
+                final barH = (lineH * 0.82).clamp(18.0, 32.0);
+                final left = (11.0 + caretPoint.dx - 1.0)
+                    .clamp(4.0, (constraints.maxWidth - 6.0).clamp(4.0, double.infinity));
+                final top =
+                    7.0 + caretPoint.dy - scrollY + (lineH - barH) / 2.0;
+
+                return Stack(
+                  children: [
+                    TextField(
+                      controller: _arabiController,
+                      scrollController: _arabiScrollController,
+                      focusNode: _arabiFocusNode,
+                      readOnly: _tabIndex != 2,
+                      showCursor: true,
+                      keyboardType: TextInputType.none,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      maxLines: 2,
+                      minLines: 1,
+                      onTap: _handleOutputTap,
+                      onChanged: (val) {
+                        final selPos = _arabiController.selection.start < 0
+                            ? val.length
+                            : _arabiController.selection.start;
+                        setState(() {
+                          _anchorBefore = val.substring(0, selPos);
+                          _anchorAfter = val.substring(selPos);
+                          if (_tabIndex == 0) {
+                            _manglishController.clear();
+                            _mlPreview = '';
+                          } else if (_tabIndex == 1) {
+                            _malayalamController.clear();
+                          }
+                          _refreshSuggestions();
+                        });
+                        _scrollOutputToCaret(selPos, val);
+                      },
+                      style: outputStyle,
+                      decoration: InputDecoration(
+                        hintText: 'Arabi-Malayalam output...',
+                        hintTextDirection: TextDirection.ltr,
+                        hintStyle: const TextStyle(fontSize: 12),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        isDense: true,
+                        filled: true,
+                        fillColor: const Color(0xFFF0FDF4),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                        ),
+                      ),
+                    ),
+                    if (!_arabiFocusNode.hasFocus)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ClipRect(
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  left: left,
+                                  top: top,
+                                  child: AnimatedBuilder(
+                                    animation: _caretBlinkController,
+                                    builder: (_, __) => Opacity(
+                                      opacity: _caretBlinkController.value > 0.45
+                                          ? 1.0
+                                          : 0.0,
+                                      child: Container(
+                                        width: 2,
+                                        height: barH,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF064E3B),
+                                          borderRadius:
+                                              BorderRadius.circular(1),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
               },
-              style: GoogleFonts.notoNaskhArabic(
-                fontSize: _outputFontSize,
-                height: 1.5,
-                color: const Color(0xFF1C1917),
-              ),
-              decoration: InputDecoration(
-                hintText: 'Arabi-Malayalam output...',
-                hintTextDirection: TextDirection.ltr,
-                hintStyle: const TextStyle(fontSize: 12),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                isDense: true,
-                filled: true,
-                fillColor: const Color(0xFFF0FDF4),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
-                ),
-              ),
             ),
             const SizedBox(height: 4),
             Row(

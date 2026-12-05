@@ -51,10 +51,10 @@ export function SettingsModal({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#064E3B] shadow-xs">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-sky-200 bg-[#023B68] shadow-xs">
               <img
                 src="/app-icon.png"
-                alt="Arabi-Malayalam Studio crest"
+                alt="Arabi-Malayalam Studio logo"
                 className="h-full w-full object-cover"
               />
             </div>

@@ -75,6 +75,13 @@ export function App() {
   const [arabiText, setArabiText] = useState('');
   const [mlPreview, setMlPreview] = useState('');
   const [caretPos, setCaretPos] = useState(0);
+  const [outputFocused, setOutputFocused] = useState(false);
+  const [caretRect, setCaretRect] = useState<{
+    left: number;
+    top: number;
+    height: number;
+    visible: boolean;
+  }>({ left: 0, top: 8, height: 28, visible: false });
   const [showGuide, setShowGuide] = useState(false);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -84,6 +91,10 @@ export function App() {
   const outputRef = useRef<HTMLTextAreaElement | null>(null);
   const manglishInputRef = useRef<HTMLTextAreaElement | null>(null);
   const malayalamInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const caretSyncRef = useRef<{ caretPos: number; arabiText: string }>({
+    caretPos: 0,
+    arabiText: '',
+  });
   const selectionRef = useRef<{ start: number; end: number }>({
     start: 0,
     end: 0,
@@ -160,64 +171,112 @@ export function App() {
     await copyText(APP_SHARE_URL, 'App link copied to clipboard');
   }, [copyText]);
 
-  const scrollOutputToCaret = useCallback((caret: number, nextText: string) => {
-    requestAnimationFrame(() => {
-      const el = outputRef.current;
-      if (!el) return;
-      const clampedCaret = Math.max(0, Math.min(caret, nextText.length));
-      if (clampedCaret >= nextText.length) {
-        el.scrollTop = el.scrollHeight;
-        return;
-      }
+  const syncOutputCaretVisuals = useCallback(
+    (caret: number, nextText: string, shouldAutoScroll = true) => {
+      requestAnimationFrame(() => {
+        const el = outputRef.current;
+        if (!el) return;
 
-      const style = window.getComputedStyle(el);
-      const mirror = document.createElement('div');
-      mirror.style.position = 'fixed';
-      mirror.style.visibility = 'hidden';
-      mirror.style.pointerEvents = 'none';
-      mirror.style.top = '-9999px';
-      mirror.style.left = '-9999px';
-      mirror.style.boxSizing = style.boxSizing;
-      mirror.style.width = `${el.clientWidth}px`;
-      mirror.style.padding = style.padding;
-      mirror.style.border = style.border;
-      mirror.style.fontFamily = style.fontFamily;
-      mirror.style.fontSize = style.fontSize;
-      mirror.style.fontWeight = style.fontWeight;
-      mirror.style.lineHeight = style.lineHeight;
-      mirror.style.letterSpacing = style.letterSpacing;
-      mirror.style.direction = 'rtl';
-      mirror.style.textAlign = 'right';
-      mirror.style.whiteSpace = 'pre-wrap';
-      mirror.style.wordBreak = 'break-word';
-      mirror.style.overflowWrap = 'break-word';
+        const style = window.getComputedStyle(el);
+        const borderLeft = parseFloat(style.borderLeftWidth) || 0;
+        const borderTop = parseFloat(style.borderTopWidth) || 0;
+        const paddingTop = parseFloat(style.paddingTop) || 6;
+        const paddingBottom = parseFloat(style.paddingBottom) || 6;
+        const clampedCaret = Math.max(0, Math.min(caret, nextText.length));
 
-      mirror.appendChild(document.createTextNode(nextText.slice(0, clampedCaret)));
-      const marker = document.createElement('span');
-      marker.textContent = '\u200b';
-      mirror.appendChild(marker);
-      document.body.appendChild(mirror);
+        const mirror = document.createElement('div');
+        mirror.style.position = 'fixed';
+        mirror.style.visibility = 'hidden';
+        mirror.style.pointerEvents = 'none';
+        mirror.style.top = '0px';
+        mirror.style.left = '0px';
+        mirror.style.boxSizing = 'border-box';
+        mirror.style.width = `${el.clientWidth}px`;
+        mirror.style.padding = style.padding;
+        mirror.style.fontFamily = style.fontFamily;
+        mirror.style.fontSize = style.fontSize;
+        mirror.style.fontWeight = style.fontWeight;
+        mirror.style.lineHeight = style.lineHeight;
+        mirror.style.letterSpacing = style.letterSpacing;
+        mirror.style.direction = 'rtl';
+        mirror.style.textAlign = 'right';
+        mirror.style.whiteSpace = 'pre-wrap';
+        mirror.style.wordBreak = 'break-word';
+        mirror.style.overflowWrap = 'break-word';
 
-      const markerTop = marker.offsetTop;
-      const markerHeight = marker.offsetHeight || OUTPUT_FONT_SIZE * 1.6;
-      document.body.removeChild(mirror);
+        const beforeText = nextText.slice(0, clampedCaret);
+        const afterText = nextText.slice(clampedCaret);
+        if (beforeText) {
+          mirror.appendChild(document.createTextNode(beforeText));
+        }
+        const marker = document.createElement('span');
+        marker.style.display = 'inline-block';
+        marker.style.width = '0px';
+        marker.textContent = '\u200b';
+        mirror.appendChild(marker);
+        if (afterText) {
+          mirror.appendChild(document.createTextNode(afterText));
+        }
+        document.body.appendChild(mirror);
 
-      const paddingTop = parseFloat(style.paddingTop) || 6;
-      const paddingBottom = parseFloat(style.paddingBottom) || 6;
-      const caretTop = markerTop;
-      const caretBottom = markerTop + markerHeight;
+        const mirrorRect = mirror.getBoundingClientRect();
+        const markerRect = marker.getBoundingClientRect();
+        const rawLeft = markerRect.left - mirrorRect.left;
+        const rawTop = markerRect.top - mirrorRect.top;
+        const caretHeight = Math.max(
+          20,
+          Math.round(markerRect.height * 0.86 || OUTPUT_FONT_SIZE * 1.25),
+        );
+        const lineHeight = markerRect.height || OUTPUT_FONT_SIZE * 1.5;
+        document.body.removeChild(mirror);
 
-      if (caretTop < el.scrollTop + paddingTop) {
-        el.scrollTop = Math.max(0, caretTop - paddingTop);
-      } else if (caretBottom > el.scrollTop + el.clientHeight - paddingBottom) {
-        el.scrollTop = Math.max(0, caretBottom - el.clientHeight + paddingBottom);
-      }
-    });
-  }, []);
+        if (shouldAutoScroll) {
+          if (clampedCaret >= nextText.length) {
+            el.scrollTop = el.scrollHeight;
+          } else if (rawTop < el.scrollTop + paddingTop) {
+            el.scrollTop = Math.max(0, rawTop - paddingTop);
+          } else if (
+            rawTop + lineHeight >
+            el.scrollTop + el.clientHeight - paddingBottom
+          ) {
+            el.scrollTop = Math.max(
+              0,
+              rawTop + lineHeight - el.clientHeight + paddingBottom,
+            );
+          }
+        }
+
+        const top =
+          borderTop + rawTop + Math.max(0, (lineHeight - caretHeight) / 2) - el.scrollTop;
+        const left = Math.max(
+          borderLeft + 4,
+          Math.min(borderLeft + el.clientWidth - 4, borderLeft + rawLeft),
+        );
+        const visible =
+          top + caretHeight > borderTop + 2 &&
+          top < borderTop + el.clientHeight - 2;
+
+        setCaretRect({ left, top, height: caretHeight, visible });
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
-    scrollOutputToCaret(caretPos, arabiText);
-  }, [arabiText, caretPos, scrollOutputToCaret]);
+    caretSyncRef.current = { caretPos, arabiText };
+    syncOutputCaretVisuals(caretPos, arabiText, true);
+  }, [arabiText, caretPos, syncOutputCaretVisuals]);
+
+  useEffect(() => {
+    const el = outputRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const { caretPos: c, arabiText: t } = caretSyncRef.current;
+      syncOutputCaretVisuals(c, t, false);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [syncOutputCaretVisuals]);
 
   const syncCaretFromOutput = () => {
     const el = outputRef.current;
@@ -492,10 +551,10 @@ export function App() {
       <header className="sticky top-0 z-30 bg-[#064E3B] text-white shadow-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-3.5 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-400/50 bg-[#064E3B] shadow-xs">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-sky-300/40 bg-[#023B68] shadow-xs">
               <img
                 src="/app-icon.png"
-                alt="Arabi-Malayalam Studio crest"
+                alt="Arabi-Malayalam Studio logo"
                 className="h-full w-full object-cover"
               />
             </div>
@@ -564,37 +623,60 @@ export function App() {
                 </div>
               </div>
 
-              <textarea
-                ref={outputRef}
-                dir="rtl"
-                rows={2}
-                readOnly={activeTab !== 'keyboard'}
-                inputMode={activeTab === 'keyboard' ? 'none' : undefined}
-                value={arabiText}
-                onChange={(e) => {
-                  const nextVal = e.target.value;
-                  const nextCaret = e.target.selectionStart ?? nextVal.length;
-                  setArabiText(nextVal);
-                  setDraftAnchor({
-                    before: nextVal.slice(0, nextCaret),
-                    after: nextVal.slice(nextCaret),
-                  });
-                  if (activeTab === 'manglish') {
-                    setManglishText('');
-                    setMlPreview('');
-                  } else if (activeTab === 'malayalam') {
-                    setMalayalamText('');
+              <div className="relative mt-1.5">
+                <textarea
+                  ref={outputRef}
+                  dir="rtl"
+                  rows={2}
+                  readOnly={activeTab !== 'keyboard'}
+                  inputMode={activeTab === 'keyboard' ? 'none' : undefined}
+                  value={arabiText}
+                  onFocus={() => setOutputFocused(true)}
+                  onBlur={() => setOutputFocused(false)}
+                  onScroll={() =>
+                    syncOutputCaretVisuals(caretPos, arabiText, false)
                   }
-                  selectionRef.current = { start: nextCaret, end: nextCaret };
-                  setCaretPos(nextCaret);
-                }}
-                onSelect={syncCaretFromOutput}
-                onClick={handleOutputClick}
-                onKeyUp={syncCaretFromOutput}
-                placeholder="Arabi-Malayalam output appears here..."
-                style={{ fontSize: `${OUTPUT_FONT_SIZE}px` }}
-                className="font-arabi mt-1.5 w-full resize-none rounded-xl border border-emerald-200 bg-[#F0FDF4] px-2.5 py-1.5 text-right leading-[1.6] text-stone-900 placeholder:text-left placeholder:font-sans placeholder:text-xs placeholder:text-stone-400 focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/15 focus:outline-none"
-              />
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    const nextCaret = e.target.selectionStart ?? nextVal.length;
+                    setArabiText(nextVal);
+                    setDraftAnchor({
+                      before: nextVal.slice(0, nextCaret),
+                      after: nextVal.slice(nextCaret),
+                    });
+                    if (activeTab === 'manglish') {
+                      setManglishText('');
+                      setMlPreview('');
+                    } else if (activeTab === 'malayalam') {
+                      setMalayalamText('');
+                    }
+                    selectionRef.current = { start: nextCaret, end: nextCaret };
+                    setCaretPos(nextCaret);
+                  }}
+                  onSelect={syncCaretFromOutput}
+                  onClick={handleOutputClick}
+                  onKeyUp={syncCaretFromOutput}
+                  placeholder="Arabi-Malayalam output appears here..."
+                  style={{ fontSize: `${OUTPUT_FONT_SIZE}px` }}
+                  className="font-arabi block w-full resize-none rounded-xl border border-emerald-200 bg-[#F0FDF4] px-2.5 py-1.5 text-right leading-[1.6] text-stone-900 placeholder:text-left placeholder:font-sans placeholder:text-xs placeholder:text-stone-400 focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/15 focus:outline-none"
+                />
+
+                {!outputFocused && caretRect.visible && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
+                  >
+                    <span
+                      className="animate-caret-blink absolute w-[2px] rounded-full bg-[#064E3B]"
+                      style={{
+                        left: `${caretRect.left}px`,
+                        top: `${caretRect.top}px`,
+                        height: `${caretRect.height}px`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
 
               {/* 4-Way Cursor Navigation Bar */}
               <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-stone-100 pt-1.5">

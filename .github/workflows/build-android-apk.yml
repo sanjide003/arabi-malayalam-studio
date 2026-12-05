@@ -77,12 +77,10 @@ jobs:
               icon.resize((size, size), Image.Resampling.LANCZOS).save(d / "ic_launcher.png")
               icon.resize((size, size), Image.Resampling.LANCZOS).save(d / "ic_launcher_round.png")
 
-          # Replace default Android 8+ adaptive icon foreground & background so no Flutter icon ever appears
+          # Replace default Android 8+ adaptive icon foreground & background with Midnight Blue open-book emblem
           fg_dir = res / "drawable-xxxhdpi"
           fg_dir.mkdir(parents=True, exist_ok=True)
-          fg_canvas = Image.new("RGBA", (432, 432), (6, 78, 59, 0))
-          inner = square.resize((308, 308), Image.Resampling.LANCZOS)
-          fg_canvas.paste(inner, ((432 - 308) // 2, (432 - 308) // 2), inner)
+          fg_canvas = square.resize((432, 432), Image.Resampling.LANCZOS)
           fg_canvas.save(fg_dir / "ic_launcher_foreground.png")
 
           drawable_plain = res / "drawable"
@@ -96,7 +94,7 @@ jobs:
           (values_dir / "ic_launcher_background.xml").write_text(
               '<?xml version="1.0" encoding="utf-8"?>\n'
               '<resources>\n'
-              '    <color name="ic_launcher_background">#064E3B</color>\n'
+              '    <color name="ic_launcher_background">#023B68</color>\n'
               '</resources>\n'
           )
 
