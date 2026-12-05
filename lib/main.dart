@@ -1115,6 +1115,16 @@ class _StudioHomePageState extends State<StudioHomePage>
               },
             ),
             const SizedBox(height: 4),
+            if (_tabIndex != 2 && _arabiController.text.isNotEmpty) ...[
+              _buildSpotReviewBox(
+                ArabiMalayalamEngine.malayalamToArabi(
+                  _tabIndex == 0 ? _mlPreview : _malayalamController.text,
+                  useFa: _useFa,
+                  arabicDigits: _arabicDigits,
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -1517,11 +1527,6 @@ class _StudioHomePageState extends State<StudioHomePage>
 
   Widget _buildManglishPanel() {
     final isDark = widget.isDark;
-    final convertedInsert = ArabiMalayalamEngine.malayalamToArabi(
-      _mlPreview,
-      useFa: _useFa,
-      arabicDigits: _arabicDigits,
-    );
     return SingleChildScrollView(
       child: Card(
         elevation: 0,
@@ -1626,10 +1631,6 @@ class _StudioHomePageState extends State<StudioHomePage>
                   ],
                 ),
               ),
-              if (_arabiController.text.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _buildSpotReviewBox(convertedInsert),
-              ],
               if (_showGuide) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -1663,11 +1664,6 @@ class _StudioHomePageState extends State<StudioHomePage>
 
   Widget _buildMalayalamPanel() {
     final isDark = widget.isDark;
-    final convertedInsert = ArabiMalayalamEngine.malayalamToArabi(
-      _malayalamController.text,
-      useFa: _useFa,
-      arabicDigits: _arabicDigits,
-    );
     return SingleChildScrollView(
       child: Card(
         elevation: 0,
@@ -1700,10 +1696,6 @@ class _StudioHomePageState extends State<StudioHomePage>
                       borderRadius: BorderRadius.circular(12)),
                 ),
               ),
-              if (_arabiController.text.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _buildSpotReviewBox(convertedInsert),
-              ],
             ],
           ),
         ),

@@ -1339,6 +1339,28 @@ export function App() {
                 )}
               </div>
 
+              {activeTab !== 'keyboard' && arabiText.length > 0 && (
+                <div className="mt-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1.5 dark:border-emerald-800/60 dark:bg-slate-950/70">
+                  <div className="text-[10px] font-semibold tracking-wide text-[#064E3B] uppercase dark:text-emerald-400">
+                    Output Spot Review
+                  </div>
+                  <div
+                    dir="rtl"
+                    className="font-arabi mt-0.5 text-right text-lg leading-relaxed break-words"
+                  >
+                    <span className="text-stone-500 dark:text-slate-400">
+                      {beforeTail}
+                    </span>
+                    <span className="mx-0.5 inline-flex min-w-[10px] items-center justify-center rounded bg-amber-200/80 px-1 font-semibold text-[#064E3B] dark:bg-emerald-500/30 dark:text-emerald-300">
+                      {activeConvertedInsert || '|'}
+                    </span>
+                    <span className="text-stone-500 dark:text-slate-400">
+                      {afterHead}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* 4-Way Cursor Navigation Bar */}
               <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-stone-100 pt-1.5 dark:border-slate-800">
                 <span className="text-[11px] font-medium text-stone-500 tabular-nums dark:text-slate-400">
@@ -1505,28 +1527,6 @@ export function App() {
                   </button>
                 </div>
 
-                {arabiText.length > 0 && (
-                  <div className="mt-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 dark:border-emerald-800/60 dark:bg-slate-950/70">
-                    <div className="text-[10px] font-semibold tracking-wide text-[#064E3B] uppercase dark:text-emerald-400">
-                      Output Spot Review
-                    </div>
-                    <div
-                      dir="rtl"
-                      className="font-arabi mt-0.5 text-right text-lg leading-relaxed break-words"
-                    >
-                      <span className="text-stone-500 dark:text-slate-400">
-                        {beforeTail}
-                      </span>
-                      <span className="mx-0.5 inline-flex min-w-[10px] items-center justify-center rounded bg-amber-200/80 px-1 font-semibold text-[#064E3B] dark:bg-emerald-500/30 dark:text-emerald-300">
-                        {activeConvertedInsert || '|'}
-                      </span>
-                      <span className="text-stone-500 dark:text-slate-400">
-                        {afterHead}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
                 {showGuide && (
                   <div className="mt-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[11px] leading-relaxed text-stone-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300">
                     a/aa (അ/ആ) · i/ee (ഇ/ഈ) · u/oo (ഉ/ഊ) · e/E (എ/ഏ) · o/O
@@ -1553,34 +1553,12 @@ export function App() {
                 </div>
                 <textarea
                   ref={malayalamInputRef}
-                  rows={5}
+                  rows={6}
                   value={malayalamText}
                   onChange={(e) => handleMalayalamChange(e.target.value)}
                   placeholder="Type or paste Malayalam text here... ഉദാ: അസ്സലാമു അലൈക്കും, എന്റെ വീട്"
                   className="w-full resize-none rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-base leading-relaxed text-stone-900 placeholder:text-stone-400 focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/15 focus:outline-none dark:border-slate-700 dark:bg-slate-950/80 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20"
                 />
-
-                {arabiText.length > 0 && (
-                  <div className="mt-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 dark:border-emerald-800/60 dark:bg-slate-950/70">
-                    <div className="text-[10px] font-semibold tracking-wide text-[#064E3B] uppercase dark:text-emerald-400">
-                      Output Spot Review
-                    </div>
-                    <div
-                      dir="rtl"
-                      className="font-arabi mt-0.5 text-right text-lg leading-relaxed break-words"
-                    >
-                      <span className="text-stone-500 dark:text-slate-400">
-                        {beforeTail}
-                      </span>
-                      <span className="mx-0.5 inline-flex min-w-[10px] items-center justify-center rounded bg-amber-200/80 px-1 font-semibold text-[#064E3B] dark:bg-emerald-500/30 dark:text-emerald-300">
-                        {activeConvertedInsert || '|'}
-                      </span>
-                      <span className="text-stone-500 dark:text-slate-400">
-                        {afterHead}
-                      </span>
-                    </div>
-                  </div>
-                )}
               </section>
             )}
 
