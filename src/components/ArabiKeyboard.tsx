@@ -56,121 +56,121 @@ const ENGLISH_NUMBER_ROW: KeyItem[] = [
 const FULL_LETTER_ROWS: KeyItem[][] = [
   // Row 1: Core Vowels & Diacritics (10)
   [
-    { char: FATHA, label: 'ـَ', hint: 'a', tone: 'vowel' },
-    { char: KASRA, label: 'ـِ', hint: 'i', tone: 'vowel' },
-    { char: DAMMA, label: 'ـُ', hint: 'u', tone: 'vowel' },
-    { char: SHORT_E, label: 'ـٚ', hint: 'e', tone: 'vowel' },
-    { char: SHORT_O, label: 'ـٗ', hint: 'o', tone: 'vowel' },
-    { char: SUKUN, label: 'ـْ', hint: 'stop', tone: 'vowel' },
-    { char: SHADDA, label: 'ـّ', hint: 'dbl', tone: 'vowel' },
-    { char: '\u0627', label: 'ا', hint: 'aa', tone: 'vowel' },
-    { char: '\u0622', label: 'آ', hint: 'Aa', tone: 'vowel' },
-    { char: '\u0621', label: 'ء', hint: 'hmz', tone: 'vowel' },
+    { char: FATHA, label: 'ـَ', hint: 'അ', tone: 'vowel' },
+    { char: KASRA, label: 'ـِ', hint: 'ഇ', tone: 'vowel' },
+    { char: DAMMA, label: 'ـُ', hint: 'ഉ', tone: 'vowel' },
+    { char: SHORT_E, label: 'ـٚ', hint: 'എ', tone: 'vowel' },
+    { char: SHORT_O, label: 'ـٗ', hint: 'ഒ', tone: 'vowel' },
+    { char: SUKUN, label: 'ـْ', hint: '്', tone: 'vowel' },
+    { char: SHADDA, label: 'ـّ', hint: 'ഇരട്ട', tone: 'vowel' },
+    { char: '\u0627', label: 'ا', hint: 'ആ', tone: 'vowel' },
+    { char: '\u0622', label: 'آ', hint: 'ആാ', tone: 'vowel' },
+    { char: '\u0621', label: 'ء', hint: 'അ്', tone: 'vowel' },
   ],
   // Row 2: Tanween, Alif/Hamza & Maddah Forms (10)
   [
-    { char: '\u064B', label: 'ـً', hint: 'an', tone: 'vowel' },
-    { char: '\u064D', label: 'ـٍ', hint: 'in', tone: 'vowel' },
-    { char: '\u064C', label: 'ـٌ', hint: 'un', tone: 'vowel' },
-    { char: '\u0670', label: 'ـٰ', hint: 'aa', tone: 'vowel' },
-    { char: '\u0653', label: 'ـٓ', hint: 'mad', tone: 'vowel' },
-    { char: 'أ', label: 'أ', hint: 'a', tone: 'vowel' },
-    { char: 'إ', label: 'إ', hint: 'i', tone: 'vowel' },
-    { char: 'ؤ', label: 'ؤ', hint: 'u', tone: 'vowel' },
-    { char: 'ئ', label: 'ئ', hint: 'i', tone: 'vowel' },
-    { char: 'ى', label: 'ى', hint: 'aa', tone: 'vowel' },
+    { char: '\u064B', label: 'ـً', hint: 'അൻ', tone: 'vowel' },
+    { char: '\u064D', label: 'ـٍ', hint: 'ഇൻ', tone: 'vowel' },
+    { char: '\u064C', label: 'ـٌ', hint: 'ഉൻ', tone: 'vowel' },
+    { char: '\u0670', label: 'ـٰ', hint: 'ആ', tone: 'vowel' },
+    { char: '\u0653', label: 'ـٓ', hint: 'മദ്ദ്', tone: 'vowel' },
+    { char: 'أ', label: 'أ', hint: 'അ', tone: 'vowel' },
+    { char: 'إ', label: 'إ', hint: 'ഇ', tone: 'vowel' },
+    { char: 'ؤ', label: 'ؤ', hint: 'ഉ', tone: 'vowel' },
+    { char: 'ئ', label: 'ئ', hint: 'ഇ', tone: 'vowel' },
+    { char: 'ى', label: 'ى', hint: 'ആ', tone: 'vowel' },
   ],
   // Row 3: Velars & Palatals (10)
   [
-    { char: 'ک', label: 'ک', hint: 'ka', tone: 'letter' },
-    { char: 'کھ', label: 'کھ', hint: 'kha', tone: 'letter' },
-    { char: 'گ', label: 'گ', hint: 'ga', tone: 'letter' },
-    { char: 'گھ', label: 'گھ', hint: 'gha', tone: 'letter' },
-    { char: 'غ', label: 'غ', hint: 'nga', tone: 'letter' },
-    { char: 'چ', label: 'چ', hint: 'cha', tone: 'letter' },
-    { char: 'چھ', label: 'چھ', hint: 'chha', tone: 'letter' },
-    { char: 'ج', label: 'ج', hint: 'ja', tone: 'letter' },
-    { char: 'جھ', label: 'جھ', hint: 'jha', tone: 'letter' },
-    { char: 'ڿ', label: 'ڿ', hint: 'nja', tone: 'letter' },
+    { char: 'ک', label: 'ک', hint: 'ക', tone: 'letter' },
+    { char: 'کھ', label: 'کھ', hint: 'ഖ', tone: 'letter' },
+    { char: 'گ', label: 'گ', hint: 'ഗ', tone: 'letter' },
+    { char: 'گھ', label: 'گھ', hint: 'ഘ', tone: 'letter' },
+    { char: 'غ', label: 'غ', hint: 'ങ', tone: 'letter' },
+    { char: 'چ', label: 'چ', hint: 'ച', tone: 'letter' },
+    { char: 'چھ', label: 'چھ', hint: 'ഛ', tone: 'letter' },
+    { char: 'ج', label: 'ج', hint: 'ജ', tone: 'letter' },
+    { char: 'جھ', label: 'جھ', hint: 'ഝ', tone: 'letter' },
+    { char: 'ڿ', label: 'ڿ', hint: 'ഞ', tone: 'letter' },
   ],
   // Row 4: Retroflex & Dentals (10)
   [
-    { char: 'ڊ', label: 'ڊ', hint: 'Ta', tone: 'letter' },
-    { char: 'ڊھ', label: 'ڊھ', hint: 'Tha', tone: 'letter' },
-    { char: 'ڗ', label: 'ڗ', hint: 'Da', tone: 'letter' },
-    { char: 'ڗھ', label: 'ڗھ', hint: 'Dha', tone: 'letter' },
-    { char: 'ڹ', label: 'ڹ', hint: 'Na', tone: 'letter' },
-    { char: 'ت', label: 'ت', hint: 'tha', tone: 'letter' },
-    { char: 'تھ', label: 'تھ', hint: 'thha', tone: 'letter' },
-    { char: 'د', label: 'د', hint: 'da', tone: 'letter' },
-    { char: 'دھ', label: 'دھ', hint: 'dha', tone: 'letter' },
-    { char: 'ن', label: 'ن', hint: 'na', tone: 'letter' },
+    { char: 'ڊ', label: 'ڊ', hint: 'ട', tone: 'letter' },
+    { char: 'ڊھ', label: 'ڊھ', hint: 'ഠ', tone: 'letter' },
+    { char: 'ڗ', label: 'ڗ', hint: 'ഡ', tone: 'letter' },
+    { char: 'ڗھ', label: 'ڗھ', hint: 'ഢ', tone: 'letter' },
+    { char: 'ڹ', label: 'ڹ', hint: 'ണ', tone: 'letter' },
+    { char: 'ت', label: 'ت', hint: 'ത', tone: 'letter' },
+    { char: 'تھ', label: 'تھ', hint: 'ഥ', tone: 'letter' },
+    { char: 'د', label: 'د', hint: 'ദ', tone: 'letter' },
+    { char: 'دھ', label: 'دھ', hint: 'ധ', tone: 'letter' },
+    { char: 'ن', label: 'ن', hint: 'ന', tone: 'letter' },
   ],
   // Row 5: Labials, Liquids & Ha (10)
   [
-    { char: 'پ', label: 'پ', hint: 'pa', tone: 'letter' },
-    { char: 'پھ', label: 'پھ', hint: 'pha', tone: 'letter' },
-    { char: 'ب', label: 'ب', hint: 'ba', tone: 'letter' },
-    { char: 'بھ', label: 'بھ', hint: 'bha', tone: 'letter' },
-    { char: 'م', label: 'م', hint: 'ma', tone: 'letter' },
-    { char: 'ي', label: 'ي', hint: 'ya', tone: 'letter' },
-    { char: 'ڔ', label: 'ڔ', hint: 'ra', tone: 'letter' },
-    { char: 'ل', label: 'ل', hint: 'la', tone: 'letter' },
-    { char: 'و', label: 'و', hint: 'va', tone: 'letter' },
-    { char: 'ه', label: 'ه', hint: 'ha', tone: 'letter' },
+    { char: 'پ', label: 'پ', hint: 'പ', tone: 'letter' },
+    { char: 'پھ', label: 'پھ', hint: 'ഫ', tone: 'letter' },
+    { char: 'ب', label: 'ب', hint: 'ബ', tone: 'letter' },
+    { char: 'بھ', label: 'بھ', hint: 'ഭ', tone: 'letter' },
+    { char: 'م', label: 'م', hint: 'മ', tone: 'letter' },
+    { char: 'ي', label: 'ي', hint: 'യ', tone: 'letter' },
+    { char: 'ڔ', label: 'ڔ', hint: 'ര', tone: 'letter' },
+    { char: 'ل', label: 'ل', hint: 'ല', tone: 'letter' },
+    { char: 'و', label: 'و', hint: 'വ', tone: 'letter' },
+    { char: 'ه', label: 'ه', hint: 'ഹ', tone: 'letter' },
   ],
   // Row 6: Sibilants, Ra & Core Arabic Letters (10)
   [
-    { char: 'ش', label: 'ش', hint: 'sha', tone: 'letter' },
-    { char: 'ۺ', label: 'ۺ', hint: 'Sha', tone: 'letter' },
-    { char: 'س', label: 'س', hint: 'sa', tone: 'letter' },
-    { char: 'ض', label: 'ض', hint: 'La', tone: 'letter' },
-    { char: 'ژ', label: 'ژ', hint: 'zha', tone: 'letter' },
-    { char: 'ر', label: 'ر', hint: 'Ra', tone: 'letter' },
-    { char: 'ع', label: 'ع', hint: 'ain', tone: 'letter' },
-    { char: 'ف', label: 'ف', hint: 'fa', tone: 'letter' },
-    { char: 'ق', label: 'ق', hint: 'qa', tone: 'letter' },
-    { char: 'ث', label: 'ث', hint: 'th', tone: 'letter' },
+    { char: 'ش', label: 'ش', hint: 'ശ', tone: 'letter' },
+    { char: 'ۺ', label: 'ۺ', hint: 'ഷ', tone: 'letter' },
+    { char: 'س', label: 'س', hint: 'സ', tone: 'letter' },
+    { char: 'ض', label: 'ض', hint: 'ള', tone: 'letter' },
+    { char: 'ژ', label: 'ژ', hint: 'ഴ', tone: 'letter' },
+    { char: 'ر', label: 'ر', hint: 'റ', tone: 'letter' },
+    { char: 'ع', label: 'ع', hint: 'ഐൻ', tone: 'letter' },
+    { char: 'ف', label: 'ف', hint: 'ഫ', tone: 'letter' },
+    { char: 'ق', label: 'ق', hint: 'ഖ്', tone: 'letter' },
+    { char: 'ث', label: 'ث', hint: 'ഥ്', tone: 'letter' },
   ],
   // Row 7: Classical Arabic Letters (10)
   [
-    { char: 'ح', label: 'ح', hint: 'H', tone: 'letter' },
-    { char: 'خ', label: 'خ', hint: 'kh', tone: 'letter' },
-    { char: 'ذ', label: 'ذ', hint: 'dh', tone: 'letter' },
-    { char: 'ز', label: 'ز', hint: 'z', tone: 'letter' },
-    { char: 'ص', label: 'ص', hint: 'S', tone: 'letter' },
-    { char: 'ط', label: 'ط', hint: 'T', tone: 'letter' },
-    { char: 'ظ', label: 'ظ', hint: 'Z', tone: 'letter' },
-    { char: 'ك', label: 'ك', hint: 'k', tone: 'letter' },
-    { char: 'ة', label: 'ة', hint: 't', tone: 'letter' },
-    { char: 'لا', label: 'لا', hint: 'laa', tone: 'letter' },
+    { char: 'ح', label: 'ح', hint: 'ഹ്', tone: 'letter' },
+    { char: 'خ', label: 'خ', hint: 'ഖ്', tone: 'letter' },
+    { char: 'ذ', label: 'ذ', hint: 'ദ്', tone: 'letter' },
+    { char: 'ز', label: 'ز', hint: 'സ്', tone: 'letter' },
+    { char: 'ص', label: 'ص', hint: 'സ്വ', tone: 'letter' },
+    { char: 'ط', label: 'ط', hint: 'ത്വ', tone: 'letter' },
+    { char: 'ظ', label: 'ظ', hint: 'ഴ്വ', tone: 'letter' },
+    { char: 'ك', label: 'ك', hint: 'ക', tone: 'letter' },
+    { char: 'ة', label: 'ة', hint: 'ത', tone: 'letter' },
+    { char: 'لا', label: 'لا', hint: 'ലാ', tone: 'letter' },
   ],
 ];
 
 const SYMBOL_PUNCT_ROWS: KeyItem[][] = [
   [
-    { char: '،', label: '،', hint: 'ar,', tone: 'symbol' },
-    { char: '؟', label: '؟', hint: 'ar?', tone: 'symbol' },
-    { char: '؛', label: '؛', hint: 'ar;', tone: 'symbol' },
-    { char: '!', label: '!', hint: 'excl', tone: 'symbol' },
-    { char: ':', label: ':', hint: 'col', tone: 'symbol' },
-    { char: '(', label: '(', hint: 'op', tone: 'symbol' },
-    { char: ')', label: ')', hint: 'cl', tone: 'symbol' },
-    { char: '[', label: '[', hint: 'lb', tone: 'symbol' },
-    { char: ']', label: ']', hint: 'rb', tone: 'symbol' },
-    { char: '/', label: '/', hint: 'sl', tone: 'symbol' },
+    { char: '،', label: '،', hint: 'കോമ', tone: 'symbol' },
+    { char: '؟', label: '؟', hint: 'ചോദ്യം', tone: 'symbol' },
+    { char: '؛', label: '؛', hint: 'വിരാമം', tone: 'symbol' },
+    { char: '!', label: '!', hint: 'ആശ്ച', tone: 'symbol' },
+    { char: ':', label: ':', hint: 'കോളൻ', tone: 'symbol' },
+    { char: '(', label: '(', hint: 'തുറ', tone: 'symbol' },
+    { char: ')', label: ')', hint: 'അട', tone: 'symbol' },
+    { char: '[', label: '[', hint: 'തുറ', tone: 'symbol' },
+    { char: ']', label: ']', hint: 'അട', tone: 'symbol' },
+    { char: '/', label: '/', hint: 'വര', tone: 'symbol' },
   ],
   [
-    { char: '.', label: '.', hint: 'dot', tone: 'symbol' },
-    { char: ',', label: ',', hint: 'com', tone: 'symbol' },
-    { char: '-', label: '-', hint: 'dsh', tone: 'symbol' },
-    { char: '+', label: '+', hint: 'pls', tone: 'symbol' },
-    { char: '=', label: '=', hint: 'eq', tone: 'symbol' },
-    { char: '@', label: '@', hint: 'at', tone: 'symbol' },
-    { char: '#', label: '#', hint: 'hsh', tone: 'symbol' },
-    { char: '%', label: '%', hint: 'pct', tone: 'symbol' },
-    { char: '"', label: '"', hint: 'qt', tone: 'symbol' },
-    { char: "'", label: "'", hint: 'ap', tone: 'symbol' },
+    { char: '.', label: '.', hint: 'കുത്ത്', tone: 'symbol' },
+    { char: ',', label: ',', hint: 'കോമ', tone: 'symbol' },
+    { char: '-', label: '-', hint: 'വര', tone: 'symbol' },
+    { char: '+', label: '+', hint: 'കൂട്ടൽ', tone: 'symbol' },
+    { char: '=', label: '=', hint: 'സമം', tone: 'symbol' },
+    { char: '@', label: '@', hint: 'അറ്റ്', tone: 'symbol' },
+    { char: '#', label: '#', hint: 'ഹാഷ്', tone: 'symbol' },
+    { char: '%', label: '%', hint: 'ശത', tone: 'symbol' },
+    { char: '"', label: '"', hint: 'ഉദ്ധ', tone: 'symbol' },
+    { char: "'", label: "'", hint: 'കുത്ത്', tone: 'symbol' },
   ],
 ];
 
@@ -192,8 +192,8 @@ export function ArabiKeyboard({
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-stone-700">
           {layer === 'letters'
-            ? 'Arabi-Malayalam Keyboard (All Letters)'
-            : 'Numbers & Symbols (٠-٩ · 0-9)'}
+            ? 'അറബി-മലയാളം കീബോർഡ്'
+            : 'അക്കങ്ങളും ചിഹ്നങ്ങളും (٠-٩ · 0-9)'}
         </span>
         <button
           type="button"
@@ -231,7 +231,7 @@ export function ArabiKeyboard({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => onInsert(k.char)}
-                    className={`flex min-h-[40px] min-w-0 flex-col items-center justify-center rounded-lg border px-0.5 py-0.5 select-none transition active:scale-95 sm:min-h-[44px] ${
+                    className={`flex min-h-[42px] min-w-0 flex-col items-center justify-center rounded-lg border px-0.5 py-0.5 select-none transition active:scale-95 sm:min-h-[46px] ${
                       isVowel
                         ? 'border-amber-200 bg-amber-50 hover:border-amber-300 hover:bg-amber-100'
                         : isNum
@@ -249,12 +249,12 @@ export function ArabiKeyboard({
                       {k.label}
                     </span>
                     <span
-                      className={`text-[8px] leading-none sm:text-[9px] ${
+                      className={`max-w-full truncate text-[8px] leading-tight sm:text-[9px] ${
                         isVowel
-                          ? 'font-medium text-amber-700'
+                          ? 'font-medium text-amber-800'
                           : isNum
                             ? 'font-medium text-emerald-700 tabular-nums'
-                            : 'text-stone-500'
+                            : 'text-stone-600'
                       }`}
                     >
                       {k.hint}
@@ -300,7 +300,7 @@ export function ArabiKeyboard({
           onClick={() => onInsert(' ')}
           className="flex min-h-[44px] flex-[3.6] items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-100 active:scale-95"
         >
-          Space
+          സ്പേസ്
         </button>
 
         <button

@@ -48,6 +48,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final TextEditingController _malayalamController = TextEditingController();
   final ScrollController _arabiScrollController = ScrollController();
   final FocusNode _arabiFocusNode = FocusNode();
+  final FocusNode _manglishFocusNode = FocusNode();
+  final FocusNode _malayalamFocusNode = FocusNode();
 
   static const double _outputFontSize = 22;
   static const bool _useFa = false;
@@ -56,7 +58,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   int _tabIndex = 0;
   bool _showGuide = false;
-  String _committedPrefix = '';
+  String _anchorBefore = '';
+  String _anchorAfter = '';
   String _mlPreview = '';
   List<WordSuggestion> _suggestions = [];
   AppUpdateInfo? _pendingUpdate;
@@ -72,6 +75,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
   @override
   void dispose() {
     _arabiFocusNode.dispose();
+    _manglishFocusNode.dispose();
+    _malayalamFocusNode.dispose();
     _arabiScrollController.dispose();
     _arabiController.dispose();
     _manglishController.dispose();
@@ -287,24 +292,60 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
-  String _joinPrefixAndDraft(String prefix, String converted) {
-    if (prefix.isEmpty) return converted;
-    if (converted.isEmpty) return prefix;
-    final endsSpace = RegExp(r'\s$').hasMatch(prefix);
-    final startsSpace = RegExp(r'^\s').hasMatch(converted);
-    if (endsSpace || startsSpace) return prefix + converted;
-    return '$prefix $converted';
+  (String, int) _joinSplitDraft(String before, String converted, String after) {
+    if (converted.isEmpty) {
+      return (before + after, before.length);
+    }
+    final needsLeftSpace = before.isNotEmpty &&
+        !RegExp(r'\s$').hasMatch(before) &&
+        !RegExp(r'^\s').hasMatch(converted);
+    final left = needsLeftSpace ? '$before ' : before;
+
+    final needsRightSpace = after.isNotEmpty &&
+        !RegExp(r'\s$').hasMatch(converted) &&
+        !RegExp(r'^\s').hasMatch(after);
+    final right = needsRightSpace ? ' $after' : after;
+
+    return (left + converted + right, left.length + converted.length);
   }
 
   void _switchTab(int nextTab) {
     if (nextTab == _tabIndex) return;
+    final text = _arabiController.text;
+    final selStart = _arabiController.selection.start;
+    final safePos = selStart < 0 ? text.length : selStart.clamp(0, text.length);
     setState(() {
-      _committedPrefix = _arabiController.text;
+      _anchorBefore = text.substring(0, safePos);
+      _anchorAfter = text.substring(safePos);
       _manglishController.clear();
       _malayalamController.clear();
       _mlPreview = '';
       _tabIndex = nextTab;
       _refreshSuggestions();
+    });
+  }
+
+  void _handleOutputTap() {
+    if (_tabIndex == 2) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final text = _arabiController.text;
+      final sel = _arabiController.selection;
+      if (!sel.isCollapsed) return;
+      final pos = (sel.start < 0 ? text.length : sel.start).clamp(0, text.length);
+      setState(() {
+        _anchorBefore = text.substring(0, pos);
+        _anchorAfter = text.substring(pos);
+        _manglishController.clear();
+        _malayalamController.clear();
+        _mlPreview = '';
+        _refreshSuggestions();
+      });
+      if (_tabIndex == 0) {
+        _manglishFocusNode.requestFocus();
+      } else if (_tabIndex == 1) {
+        _malayalamFocusNode.requestFocus();
+      }
     });
   }
 
@@ -377,12 +418,22 @@ class _StudioHomePageState extends State<StudioHomePage> {
     }
 
     setState(() {
+      if (_tabIndex != 2) {
+        _anchorBefore = text.substring(0, nextPos);
+        _anchorAfter = text.substring(nextPos);
+        _manglishController.clear();
+        _malayalamController.clear();
+        _mlPreview = '';
+      }
       _arabiController.value = TextEditingValue(
         text: text,
         selection: TextSelection.collapsed(offset: nextPos),
       );
+      _refreshSuggestions();
     });
-    _arabiFocusNode.requestFocus();
+    if (_tabIndex == 2) {
+      _arabiFocusNode.requestFocus();
+    }
     _scrollOutputToCaret(nextPos, text);
   }
 
@@ -393,16 +444,16 @@ class _StudioHomePageState extends State<StudioHomePage> {
       useFa: _useFa,
       arabicDigits: _arabicDigits,
     );
-    final full = _joinPrefixAndDraft(_committedPrefix, converted);
+    final (full, caret) = _joinSplitDraft(_anchorBefore, converted, _anchorAfter);
     setState(() {
       _mlPreview = ml;
       _arabiController.value = TextEditingValue(
         text: full,
-        selection: TextSelection.collapsed(offset: full.length),
+        selection: TextSelection.collapsed(offset: caret),
       );
       _refreshSuggestions();
     });
-    _scrollOutputToCaret(full.length, full);
+    _scrollOutputToCaret(caret, full);
   }
 
   void _syncFromMalayalam() {
@@ -411,15 +462,15 @@ class _StudioHomePageState extends State<StudioHomePage> {
       useFa: _useFa,
       arabicDigits: _arabicDigits,
     );
-    final full = _joinPrefixAndDraft(_committedPrefix, converted);
+    final (full, caret) = _joinSplitDraft(_anchorBefore, converted, _anchorAfter);
     setState(() {
       _arabiController.value = TextEditingValue(
         text: full,
-        selection: TextSelection.collapsed(offset: full.length),
+        selection: TextSelection.collapsed(offset: caret),
       );
       _refreshSuggestions();
     });
-    _scrollOutputToCaret(full.length, full);
+    _scrollOutputToCaret(caret, full);
   }
 
   void _applySuggestion(WordSuggestion sug) {
@@ -452,23 +503,29 @@ class _StudioHomePageState extends State<StudioHomePage> {
       );
       _syncFromMalayalam();
     } else {
-      final cur = _arabiController.text;
-      String next;
-      if (sug.isContinuation || cur.isEmpty || cur.endsWith(' ') || cur.endsWith('\n')) {
-        next = '${cur.trimRight()}${cur.trimRight().isEmpty ? '' : ' '}${sug.arabi} ';
+      final text = _arabiController.text;
+      final selStart = _arabiController.selection.start;
+      final safePos = selStart < 0 ? text.length : selStart.clamp(0, text.length);
+      final beforeCaret = text.substring(0, safePos);
+      final afterCaret = text.substring(safePos);
+      String baseBefore;
+      if (sug.isContinuation || beforeCaret.isEmpty || beforeCaret.endsWith(' ') || beforeCaret.endsWith('\n')) {
+        baseBefore = beforeCaret;
       } else {
-        final idx = cur.lastIndexOf(RegExp(r'\s'));
-        next = idx == -1 ? '${sug.arabi} ' : '${cur.substring(0, idx + 1)}${sug.arabi} ';
+        final idx = beforeCaret.lastIndexOf(RegExp(r'\s'));
+        baseBefore = idx == -1 ? '' : beforeCaret.substring(0, idx + 1);
       }
+      final (next, caret) = _joinSplitDraft(baseBefore, '${sug.arabi} ', afterCaret);
       setState(() {
-        _committedPrefix = next;
+        _anchorBefore = next.substring(0, caret);
+        _anchorAfter = next.substring(caret);
         _arabiController.value = TextEditingValue(
           text: next,
-          selection: TextSelection.collapsed(offset: next.length),
+          selection: TextSelection.collapsed(offset: caret),
         );
         _refreshSuggestions();
       });
-      _scrollOutputToCaret(next.length, next);
+      _scrollOutputToCaret(caret, next);
     }
   }
 
@@ -481,7 +538,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
       text,
     );
     setState(() {
-      _committedPrefix = updated;
+      _anchorBefore = updated.substring(0, pos);
+      _anchorAfter = updated.substring(pos);
       if (_tabIndex == 0) {
         _manglishController.clear();
         _mlPreview = '';
@@ -515,7 +573,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
       return;
     }
     setState(() {
-      _committedPrefix = updated;
+      _anchorBefore = updated.substring(0, pos);
+      _anchorAfter = updated.substring(pos);
       if (_tabIndex == 0) {
         _manglishController.clear();
         _mlPreview = '';
@@ -711,7 +770,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
                     OutlinedButton(
                       onPressed: () {
                         setState(() {
-                          _committedPrefix = '';
+                          _anchorBefore = '';
+                          _anchorAfter = '';
                           _arabiController.clear();
                           _manglishController.clear();
                           _malayalamController.clear();
@@ -734,19 +794,21 @@ class _StudioHomePageState extends State<StudioHomePage> {
               controller: _arabiController,
               scrollController: _arabiScrollController,
               focusNode: _arabiFocusNode,
-              keyboardType: _tabIndex == 2
-                  ? TextInputType.none
-                  : TextInputType.multiline,
+              readOnly: _tabIndex != 2,
+              showCursor: true,
+              keyboardType: TextInputType.none,
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
               maxLines: 2,
               minLines: 1,
+              onTap: _handleOutputTap,
               onChanged: (val) {
                 final selPos = _arabiController.selection.start < 0
                     ? val.length
                     : _arabiController.selection.start;
                 setState(() {
-                  _committedPrefix = val;
+                  _anchorBefore = val.substring(0, selPos);
+                  _anchorAfter = val.substring(selPos);
                   if (_tabIndex == 0) {
                     _manglishController.clear();
                     _mlPreview = '';
@@ -1095,6 +1157,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
               ),
               TextField(
                 controller: _manglishController,
+                focusNode: _manglishFocusNode,
                 maxLines: 3,
                 minLines: 2,
                 onChanged: (_) => _syncFromManglish(),
@@ -1178,6 +1241,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
               const SizedBox(height: 8),
               TextField(
                 controller: _malayalamController,
+                focusNode: _malayalamFocusNode,
                 maxLines: 5,
                 minLines: 4,
                 onChanged: (_) => _syncFromMalayalam(),

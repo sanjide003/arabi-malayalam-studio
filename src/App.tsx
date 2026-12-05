@@ -35,13 +35,26 @@ const USE_FA = false;
 const ARABIC_DIGITS = true;
 const OUTPUT_FONT_SIZE = 22;
 
-function joinPrefixAndDraft(prefix: string, converted: string): string {
-  if (!prefix) return converted;
-  if (!converted) return prefix;
-  if (/\s$/.test(prefix) || /^\s/.test(converted)) {
-    return prefix + converted;
+function joinSplitDraft(
+  before: string,
+  converted: string,
+  after: string,
+): { text: string; caret: number } {
+  if (!converted) {
+    return { text: before + after, caret: before.length };
   }
-  return `${prefix} ${converted}`;
+  const needsLeftSpace =
+    before.length > 0 && !/\s$/.test(before) && !/^\s/.test(converted);
+  const left = needsLeftSpace ? `${before} ` : before;
+
+  const needsRightSpace =
+    after.length > 0 && !/\s$/.test(converted) && !/^\s/.test(after);
+  const right = needsRightSpace ? ` ${after}` : after;
+
+  return {
+    text: left + converted + right,
+    caret: left.length + converted.length,
+  };
 }
 
 const TABS: ReadonlyArray<{ id: StudioTab; label: string }> = [
@@ -55,7 +68,10 @@ export function App() {
 
   const [manglishText, setManglishText] = useState('');
   const [malayalamText, setMalayalamText] = useState('');
-  const [committedPrefix, setCommittedPrefix] = useState('');
+  const [draftAnchor, setDraftAnchor] = useState<{
+    before: string;
+    after: string;
+  }>({ before: '', after: '' });
   const [arabiText, setArabiText] = useState('');
   const [mlPreview, setMlPreview] = useState('');
   const [caretPos, setCaretPos] = useState(0);
@@ -66,6 +82,8 @@ export function App() {
   const toastTimerRef = useRef<number | null>(null);
 
   const outputRef = useRef<HTMLTextAreaElement | null>(null);
+  const manglishInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const malayalamInputRef = useRef<HTMLTextAreaElement | null>(null);
   const selectionRef = useRef<{ start: number; end: number }>({
     start: 0,
     end: 0,
@@ -210,6 +228,30 @@ export function App() {
     setCaretPos(start);
   };
 
+  const handleOutputClick = () => {
+    const el = outputRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? arabiText.length;
+    const end = el.selectionEnd ?? arabiText.length;
+    selectionRef.current = { start, end };
+    setCaretPos(start);
+
+    if (activeTab !== 'keyboard' && start === end) {
+      setDraftAnchor({
+        before: arabiText.slice(0, start),
+        after: arabiText.slice(start),
+      });
+      setManglishText('');
+      setMalayalamText('');
+      setMlPreview('');
+      if (activeTab === 'manglish') {
+        manglishInputRef.current?.focus();
+      } else if (activeTab === 'malayalam') {
+        malayalamInputRef.current?.focus();
+      }
+    }
+  };
+
   const applySelectionToOutput = (caret: number, focusOutput = false) => {
     selectionRef.current = { start: caret, end: caret };
     setCaretPos(caret);
@@ -273,11 +315,25 @@ export function App() {
       }
     }
 
-    applySelectionToOutput(nextPos, true);
+    if (activeTab === 'keyboard') {
+      applySelectionToOutput(nextPos, true);
+    } else {
+      setDraftAnchor({
+        before: arabiText.slice(0, nextPos),
+        after: arabiText.slice(nextPos),
+      });
+      setManglishText('');
+      setMalayalamText('');
+      setMlPreview('');
+      applySelectionToOutput(nextPos, false);
+    }
   };
 
-  const handleManglishChange = (next: string, prefixOverride?: string) => {
-    const prefix = prefixOverride ?? committedPrefix;
+  const handleManglishChange = (
+    next: string,
+    anchorOverride?: { before: string; after: string },
+  ) => {
+    const anchor = anchorOverride ?? draftAnchor;
     setManglishText(next);
     const ml = manglishToMalayalam(next);
     setMlPreview(ml);
@@ -285,34 +341,44 @@ export function App() {
       useFa: USE_FA,
       arabicDigits: ARABIC_DIGITS,
     });
-    const full = joinPrefixAndDraft(prefix, converted);
-    setArabiText(full);
-    selectionRef.current = { start: full.length, end: full.length };
-    setCaretPos(full.length);
+    const res = joinSplitDraft(anchor.before, converted, anchor.after);
+    setArabiText(res.text);
+    selectionRef.current = { start: res.caret, end: res.caret };
+    setCaretPos(res.caret);
   };
 
-  const handleMalayalamChange = (next: string, prefixOverride?: string) => {
-    const prefix = prefixOverride ?? committedPrefix;
+  const handleMalayalamChange = (
+    next: string,
+    anchorOverride?: { before: string; after: string },
+  ) => {
+    const anchor = anchorOverride ?? draftAnchor;
     setMalayalamText(next);
     const converted = malayalamToArabi(next, {
       useFa: USE_FA,
       arabicDigits: ARABIC_DIGITS,
     });
-    const full = joinPrefixAndDraft(prefix, converted);
-    setArabiText(full);
-    selectionRef.current = { start: full.length, end: full.length };
-    setCaretPos(full.length);
+    const res = joinSplitDraft(anchor.before, converted, anchor.after);
+    setArabiText(res.text);
+    selectionRef.current = { start: res.caret, end: res.caret };
+    setCaretPos(res.caret);
   };
 
   const handleTabChange = (nextTab: StudioTab) => {
     if (nextTab === activeTab) return;
-    setCommittedPrefix(arabiText);
+    const safePos = Math.min(
+      Math.max(selectionRef.current.start, 0),
+      arabiText.length,
+    );
+    setDraftAnchor({
+      before: arabiText.slice(0, safePos),
+      after: arabiText.slice(safePos),
+    });
     setManglishText('');
     setMalayalamText('');
     setMlPreview('');
     setActiveTab(nextTab);
-    selectionRef.current = { start: arabiText.length, end: arabiText.length };
-    setCaretPos(arabiText.length);
+    selectionRef.current = { start: safePos, end: safePos };
+    setCaretPos(safePos);
   };
 
   const handleInsertSmart = (char: string) => {
@@ -321,7 +387,10 @@ export function App() {
     const safeEnd = Math.min(end, arabiText.length);
     const res = smartInsert(arabiText, safeStart, safeEnd, char);
     setArabiText(res.text);
-    setCommittedPrefix(res.text);
+    setDraftAnchor({
+      before: res.text.slice(0, res.caret),
+      after: res.text.slice(res.caret),
+    });
     if (activeTab === 'manglish') {
       setManglishText('');
       setMlPreview('');
@@ -337,7 +406,10 @@ export function App() {
     const safeEnd = Math.min(end, arabiText.length);
     const res = smartBackspace(arabiText, safeStart, safeEnd);
     setArabiText(res.text);
-    setCommittedPrefix(res.text);
+    setDraftAnchor({
+      before: res.text.slice(0, res.caret),
+      after: res.text.slice(res.caret),
+    });
     if (activeTab === 'manglish') {
       setManglishText('');
       setMlPreview('');
@@ -349,7 +421,7 @@ export function App() {
 
   const handleClearAll = () => {
     setArabiText('');
-    setCommittedPrefix('');
+    setDraftAnchor({ before: '', after: '' });
     setManglishText('');
     setMalayalamText('');
     setMlPreview('');
@@ -391,14 +463,23 @@ export function App() {
       return;
     }
 
-    const cur = arabiText;
-    const next =
-      sug.isContinuation || !cur || /\s$/.test(cur)
-        ? (cur.trimEnd() ? `${cur.trimEnd()} ` : '') + `${sug.arabi} `
-        : cur.replace(/\S+$/, `${sug.arabi} `);
-    setArabiText(next);
-    setCommittedPrefix(next);
-    applySelectionToOutput(next.length);
+    const safePos = Math.min(
+      Math.max(selectionRef.current.start, 0),
+      arabiText.length,
+    );
+    const beforeCaret = arabiText.slice(0, safePos);
+    const afterCaret = arabiText.slice(safePos);
+    const baseBefore =
+      sug.isContinuation || !beforeCaret || /\s$/.test(beforeCaret)
+        ? beforeCaret
+        : beforeCaret.replace(/\S+$/, '');
+    const res = joinSplitDraft(baseBefore, `${sug.arabi} `, afterCaret);
+    setArabiText(res.text);
+    setDraftAnchor({
+      before: res.text.slice(0, res.caret),
+      after: res.text.slice(res.caret),
+    });
+    applySelectionToOutput(res.caret);
   };
 
   const wordCount = arabiText.trim()
@@ -487,24 +568,28 @@ export function App() {
                 ref={outputRef}
                 dir="rtl"
                 rows={2}
-                inputMode={activeTab === 'keyboard' ? 'none' : 'text'}
+                readOnly={activeTab !== 'keyboard'}
+                inputMode={activeTab === 'keyboard' ? 'none' : undefined}
                 value={arabiText}
                 onChange={(e) => {
                   const nextVal = e.target.value;
+                  const nextCaret = e.target.selectionStart ?? nextVal.length;
                   setArabiText(nextVal);
-                  setCommittedPrefix(nextVal);
+                  setDraftAnchor({
+                    before: nextVal.slice(0, nextCaret),
+                    after: nextVal.slice(nextCaret),
+                  });
                   if (activeTab === 'manglish') {
                     setManglishText('');
                     setMlPreview('');
                   } else if (activeTab === 'malayalam') {
                     setMalayalamText('');
                   }
-                  const nextCaret = e.target.selectionStart ?? nextVal.length;
                   selectionRef.current = { start: nextCaret, end: nextCaret };
                   setCaretPos(nextCaret);
                 }}
                 onSelect={syncCaretFromOutput}
-                onClick={syncCaretFromOutput}
+                onClick={handleOutputClick}
                 onKeyUp={syncCaretFromOutput}
                 placeholder="Arabi-Malayalam output appears here..."
                 style={{ fontSize: `${OUTPUT_FONT_SIZE}px` }}
@@ -643,6 +728,7 @@ export function App() {
                 </div>
 
                 <textarea
+                  ref={manglishInputRef}
                   rows={4}
                   value={manglishText}
                   onChange={(e) => handleManglishChange(e.target.value)}
@@ -699,6 +785,7 @@ export function App() {
                   </span>
                 </div>
                 <textarea
+                  ref={malayalamInputRef}
                   rows={6}
                   value={malayalamText}
                   onChange={(e) => handleMalayalamChange(e.target.value)}
